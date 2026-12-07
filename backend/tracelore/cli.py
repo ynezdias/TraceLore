@@ -14,6 +14,8 @@ from tracelore import __version__
 from tracelore.evaluation.origin_check import load_cases, run_cases
 from tracelore.git_engine import GitError, blame
 from tracelore.git_engine.origin import find_origin
+from tracelore.github import GitHubClient, GitHubError
+from tracelore.pipeline.evidence import TIER_NAMES, gather_evidence
 
 app = typer.Typer(help="TraceLore: understand the code, uncover the why.", no_args_is_help=True)
 console = Console()
@@ -81,6 +83,46 @@ def trace(
             tag = "origin" if h.sha == c.sha else ("skipped" if h.sha in skipped else "")
             table.add_row(h.sha[:10], h.date, h.author, h.subject, tag)
         console.print(table)
+
+
+@app.command()
+def evidence(
+    target: str = typer.Argument(..., help="FILE:LINE or FILE:START-END"),
+    repo: Path = typer.Option(Path("."), exists=True, file_okay=False, help="Local git repo"),
+    rev: str = typer.Option("HEAD", "--rev", help="Revision to trace from"),
+    no_github: bool = typer.Option(False, "--no-github", help="Use git evidence only"),
+) -> None:
+    """Trace lines, then gather and rank the evidence behind them (week 2 exit check)."""
+    path, sep, range_s = target.rpartition(":")
+    if not sep or not path:
+        raise typer.BadParameter("TARGET must look like FILE:LINE or FILE:START-END")
+    start, end = _parse_range(range_s)
+    client = None if no_github else GitHubClient.from_env()
+    if client and not client.authenticated:
+        console.print("[yellow]GITHUB_TOKEN not set: limited to 60 GitHub requests/hour[/yellow]")
+    try:
+        origin = find_origin(repo, path, start, end, rev=rev)
+        report = gather_evidence(repo, origin, client)
+    except (GitError, GitHubError, ValueError) as exc:
+        console.print(f"[red]error:[/red] {exc}")
+        raise typer.Exit(1) from exc
+
+    c = origin.commit
+    pr = report.pull_request
+    pr_line = f"PR #{pr.number} ({pr.link_method})" if pr else "no PR"
+    console.print(Panel(f"[bold]{c.sha[:10]}[/bold]  {c.date}  {c.author}\n{c.subject}\n{pr_line}",
+                        title=f"Origin of {path}:{start}-{end}", border_style="green"))
+    table = Table(title="Evidence (strongest first)", title_justify="left")
+    for col in ("Tier", "ID", "Relation", "Title", "Link"):
+        table.add_column(col, overflow="fold")
+    for e in report.evidence:
+        table.add_row(f"{e.tier} {TIER_NAMES[e.tier]}", e.id, e.relation, e.title[:80], e.url)
+    console.print(table)
+    for note in origin.notes + report.notes:
+        console.print(f"[yellow]Note:[/yellow] {note}")
+    if client:
+        console.print(f"[dim]GitHub requests: {client.requests} "
+                      f"(cache hits: {client.cache_hits})[/dim]")
 
 
 @app.command(name="blame")

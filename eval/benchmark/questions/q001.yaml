@@ -1,0 +1,13 @@
+id: q001
+category: documented     # documented | cosmetic_crossing | multi_change | unanswerable
+repo: https://github.com/pallets/flask
+labeled_at_sha: 54e05a28
+path: src/flask/app.py
+lines: [1186, 1187]
+question: Why does this code pass request.environ here?
+gold:
+  origin_sha: cf1641e5b
+  answerable: true        # false if no PR, issue or commit text explains it
+  supporting_artifacts: [] # e.g. [pr:1234, issue:1200, review_comment:987654321]
+  rationale: ""           # one line, your own words
+manual_minutes: 0         # how long answering it by hand took you

@@ -1,0 +1,150 @@
+"""Phase 1 evidence gathering: from an Origin to a tiered, cited list of evidence.
+
+Tiers (lower is stronger):
+  1  direct on the lines   - origin commit + its diff, review comments anchored to these lines
+  2  direct on the change  - the origin PR, issues it closes or mentions
+  3  contextual            - PR conversation, later and earlier commits on the lines
+  4  inferred              - reserved for weaker matches (text search, time proximity)
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from tracelore.git_engine.diff import commit_changes, find_change
+from tracelore.git_engine.git import run_git
+from tracelore.git_engine.origin import Origin
+from tracelore.github.client import GitHubClient
+from tracelore.github.linking import (
+    PullRequest,
+    find_pull_request,
+    issue_refs,
+    repo_slug,
+    review_comments_for_lines,
+)
+
+TIER_NAMES = {1: "direct on lines", 2: "direct on change", 3: "contextual", 4: "inferred"}
+MAX_EXCERPT = 1500
+MAX_ISSUES = 10
+MAX_PR_COMMENTS = 20
+
+
+@dataclass
+class Evidence:
+    id: str              # stable ID the answer cites, e.g. "pr:4812", "review_comment:991"
+    kind: str            # commit | pull_request | review_comment | pr_comment | issue
+    tier: int
+    relation: str        # introduced_by | introduced_in | reviewed_in | closes | mentions | ...
+    title: str
+    excerpt: str = ""
+    url: str = ""
+    author: str = ""
+    date: str = ""
+
+
+@dataclass
+class EvidenceReport:
+    slug: str | None
+    pull_request: PullRequest | None
+    evidence: list[Evidence] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+
+
+def _clip(text: str | None) -> str:
+    text = (text or "").strip()
+    return text if len(text) <= MAX_EXCERPT else text[:MAX_EXCERPT] + " …"
+
+
+def gather_evidence(
+    repo: Path | str, origin: Origin, client: GitHubClient | None
+) -> EvidenceReport:
+    slug = repo_slug(repo)
+    sha = origin.commit.sha
+    base = f"https://github.com/{slug}" if slug else ""
+    message = run_git(repo, ["show", "-s", "--format=%B", sha]).strip()
+
+    report = EvidenceReport(slug=slug, pull_request=None)
+    ev = report.evidence
+    ev.append(Evidence(
+        id=f"commit:{sha[:12]}", kind="commit", tier=1, relation="introduced_by",
+        title=origin.commit.subject, excerpt=_clip(message + "\n\n" + _origin_diff(repo, origin)),
+        url=f"{base}/commit/{sha}" if base else "", author=origin.commit.author,
+        date=origin.commit.date,
+    ))
+
+    # history is newest first: commits before the origin in the list came later.
+    skipped = {s.commit.sha for s in origin.skipped}
+    shas = [h.sha for h in origin.history]
+    split = shas.index(sha) if sha in shas else len(shas)
+    for i, h in enumerate(origin.history):
+        if h.sha == sha or h.sha in skipped:
+            continue
+        ev.append(Evidence(id=f"commit:{h.sha[:12]}", kind="commit", tier=3,
+                           relation="modified_by" if i < split else "earlier_version",
+                           title=h.subject, url=f"{base}/commit/{h.sha}" if base else "",
+                           author=h.author, date=h.date))
+
+    if not slug or client is None:
+        report.notes.append("GitHub not available for this repo: only git evidence was used")
+        return _sorted(report)
+
+    pr = find_pull_request(client, slug, sha, origin.commit.subject)
+    report.pull_request = pr
+    if pr is None:
+        report.notes.append("No pull request found for the origin commit; "
+                            "the commit message is the only discussion on record")
+    else:
+        ev.append(Evidence(id=f"pr:{pr.number}", kind="pull_request", tier=2,
+                           relation="introduced_in", title=pr.title, excerpt=_clip(pr.body),
+                           url=pr.url, author=pr.author, date=(pr.merged_at or "")[:10]))
+        code = [b.content for b in origin.lines]
+        for c in review_comments_for_lines(client, slug, pr.number, origin.path_at_origin, code):
+            ev.append(Evidence(id=f"review_comment:{c['id']}", kind="review_comment", tier=1,
+                               relation="reviewed_in", title=f"Review comment on PR #{pr.number}",
+                               excerpt=_clip(c.get("body")), url=c.get("html_url", ""),
+                               author=(c.get("user") or {}).get("login", ""),
+                               date=(c.get("created_at") or "")[:10]))
+        comments = client.get_all(f"/repos/{slug}/issues/{pr.number}/comments", max_pages=1)
+        for c in comments[:MAX_PR_COMMENTS]:
+            ev.append(Evidence(id=f"pr_comment:{c['id']}", kind="pr_comment", tier=3,
+                               relation="discussed_in", title=f"Comment on PR #{pr.number}",
+                               excerpt=_clip(c.get("body")), url=c.get("html_url", ""),
+                               author=(c.get("user") or {}).get("login", ""),
+                               date=(c.get("created_at") or "")[:10]))
+
+    exclude = {pr.number} if pr else set()
+    refs = issue_refs(message, "commit", exclude)
+    if pr:
+        refs += issue_refs(pr.body, "pr", exclude)
+    seen: set[int] = set()
+    for ref in sorted(refs, key=lambda r: r.relation != "closes"):
+        if ref.number in seen or len(seen) >= MAX_ISSUES:
+            continue
+        seen.add(ref.number)
+        data = client.get(f"/repos/{slug}/issues/{ref.number}")
+        if not data:
+            continue
+        kind = "pull_request" if "pull_request" in data else "issue"
+        ev.append(Evidence(id=f"{'pr' if kind == 'pull_request' else 'issue'}:{ref.number}",
+                           kind=kind, tier=2, relation=ref.relation,
+                           title=data.get("title") or "", excerpt=_clip(data.get("body")),
+                           url=data.get("html_url", ""),
+                           author=(data.get("user") or {}).get("login", ""),
+                           date=(data.get("created_at") or "")[:10]))
+    return _sorted(report)
+
+
+def _origin_diff(repo: Path | str, origin: Origin) -> str:
+    """The lines the origin commit added to the selected range, as diff text."""
+    change = find_change(commit_changes(repo, origin.commit.sha), origin.path_at_origin)
+    if change is None:
+        return ""
+    wanted = {b.orig_line for b in origin.lines}
+    hunks = [h for h in change.hunks if h.touches_new_lines(wanted)]
+    return "\n".join(f"+{line}" for h in hunks for line in h.added)
+
+
+def _sorted(report: EvidenceReport) -> EvidenceReport:
+    report.evidence.sort(key=lambda e: e.tier)   # stable: keeps gathering order inside a tier
+    return report
