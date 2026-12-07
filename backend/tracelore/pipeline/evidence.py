@@ -102,10 +102,7 @@ def gather_evidence(
 
     pr = find_pull_request(client, slug, sha, origin.commit.subject)
     report.pull_request = pr
-    if pr is None:
-        report.notes.append("No pull request found for the origin commit; "
-                            "the commit message is the only discussion on record")
-    else:
+    if pr is not None:
         ev.append(Evidence(id=f"pr:{pr.number}", kind="pull_request", tier=2,
                            relation="introduced_in", title=pr.title, excerpt=_clip(pr.body),
                            url=pr.url, author=pr.author, date=(pr.merged_at or "")[:10]))
@@ -131,6 +128,15 @@ def gather_evidence(
                                relation="restructured_in", title=spr.title,
                                excerpt=_clip(spr.body), url=spr.url, author=spr.author,
                                date=(spr.merged_at or "")[:10]))
+
+    if pr is None:
+        if any(e.relation == "restructured_in" for e in ev):
+            report.notes.append("No pull request found for the origin commit, so its own "
+                                "rationale is only in its commit message; the block-change "
+                                "PR explains why the line sits in its current block")
+        else:
+            report.notes.append("No pull request found for the origin commit; "
+                                "the commit message is the only discussion on record")
 
     exclude = {pr.number} if pr else set()
     refs = issue_refs(message, "commit", exclude)

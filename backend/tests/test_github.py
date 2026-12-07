@@ -176,3 +176,23 @@ def test_closes_claim_downgraded_when_issue_did_not_close_then(make_repo, tmp_pa
     issue = next(e for e in report.evidence if e.id == "issue:3")
     assert (issue.tier, issue.relation) == (3, "claims_to_close")
     assert any("#3" in n for n in report.notes)
+
+
+def test_no_pr_note_points_to_block_change_pr(make_repo, tmp_path):
+    r = make_repo()
+    r._git("remote", "add", "origin", "https://github.com/a/b.git")
+    origin = r.commit({"app.py": "def f(x):\n    if x:\n        a()\n    b()\n"}, "Add f")
+    fix = r.commit({"app.py": "def f(x):\n    if x:\n        a()\n        b()\n"},
+                   "Only call b when x is set (#9)")
+    pr = {"number": 9, "title": "Only call b when x is set", "body": "b() crashed without x",
+          "merged_at": "2024-01-02T00:00:00Z", "html_url": "u9", "user": {"login": "ada"}}
+    fake = FakeGitHub({
+        f"/repos/a/b/commits/{origin}/pulls": [],
+        f"/repos/a/b/commits/{fix}/pulls": [],
+        "/repos/a/b/pulls/9": pr,
+    })
+    report = gather_evidence(r.root, find_origin(r.root, "app.py", 4, 4), fake.client(tmp_path))
+    assert report.pull_request is None
+    assert ("pr:9", "restructured_in") in [(e.id, e.relation) for e in report.evidence]
+    assert any("block-change" in n for n in report.notes)
+    assert not any("only discussion on record" in n for n in report.notes)
