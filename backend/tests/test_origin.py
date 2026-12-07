@@ -120,3 +120,48 @@ def test_trailing_comma_without_formatter_hint_is_meaningful(make_repo):
     r.commit({"app.py": "x = 1\n"}, "Add x")
     change = r.commit({"app.py": "x = 1,\n"}, "Make x a tuple")
     assert find_origin(r.root, "app.py", 1, 1).commit.sha == change
+
+
+REINDENT_BEFORE = "def f(x):\n    if x:\n        a()\n    b()\n"
+REINDENT_AFTER = "def f(x):\n    if x:\n        a()\n        b()\n"
+
+
+def test_python_reindent_into_new_block_is_reported_as_structural(make_repo):
+    r = make_repo()
+    origin = r.commit({"app.py": REINDENT_BEFORE}, "Add f")
+    fix = r.commit({"app.py": REINDENT_AFTER}, "Only call b when x is set")
+    result = find_origin(r.root, "app.py", 4, 4)
+    assert result.commit.sha == origin                       # where the text came from
+    assert [s.commit.sha for s in result.structural] == [fix]  # why it's in this block
+    assert "different block" in result.structural[0].verdict.reason
+
+
+def test_python_reindent_by_formatter_is_cosmetic(make_repo):
+    r = make_repo()
+    origin = r.commit({"app.py": "def f(x):\n  return x\n"}, "Add f")
+    r.commit({"app.py": "def f(x):\n    return x\n"}, "Reformat with black")
+    assert find_origin(r.root, "app.py", 2, 2).commit.sha == origin
+
+
+def test_eval_csv_expands_home(make_repo, tmp_path, monkeypatch):
+    from tracelore.evaluation.origin_check import run_cases
+
+    r = make_repo()
+    origin = r.commit({"app.py": "x = 1\n"}, "Add x")
+    monkeypatch.setenv("HOME", str(r.root.parent))
+    monkeypatch.setenv("USERPROFILE", str(r.root.parent))
+    row = {"repo": "~/repo", "rev": "HEAD", "path": "app.py", "start": "1", "end": "1",
+           "expected_sha": origin[:8]}
+    assert run_cases([row])[0].tracelore_ok
+
+
+def test_line_wrapped_in_new_try_block_is_structural(make_repo):
+    before = "def f(rv):\n    rv = coerce(rv)\n    return rv\n"
+    after = ("def f(rv):\n    try:\n        rv = coerce(rv)\n    except TypeError:\n"
+             "        raise\n    return rv\n")
+    r = make_repo()
+    origin = r.commit({"app.py": before}, "Add f")
+    wrap = r.commit({"app.py": after}, "Refactor f to be easier to follow")
+    result = find_origin(r.root, "app.py", 3, 3)
+    assert result.commit.sha == origin
+    assert [s.commit.sha for s in result.structural] == [wrap]

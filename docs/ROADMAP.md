@@ -10,10 +10,10 @@
 - **Exit check:** correct origin on at least 8 of 10 hand-picked tricky lines
 
 ## Week 2: GitHub linking + storage
-- [ ] GitHub client with ETag cache in Postgres
-- [ ] PR linking: commit-to-PR API, `(#N)` subject, merge-commit message
-- [ ] Review comments filtered to the selected hunk; linked issues
-- [ ] Evidence model and tiers
+- [x] GitHub client with ETag cache on disk (Postgres later)
+- [x] PR linking: commit-to-PR API, `(#N)` subject, merge-commit message
+- [x] Review comments filtered to the selected hunk; linked issues
+- [x] Evidence model and tiers
 - [ ] Label the first 20 benchmark questions
 - **Exit check:** CLI prints a ranked evidence list for any line
 

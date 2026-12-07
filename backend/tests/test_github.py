@@ -107,7 +107,7 @@ def test_gather_evidence_tiers_end_to_end(make_repo, tmp_path):
              "diff_hunk": "@@ -0,0 +1,2 @@\n+def fetch(url):\n+    retries = 3"}],
         "/repos/a/b/issues/7/comments": [{"id": 50, "body": "LGTM", "html_url": "u50"}],
         "/repos/a/b/issues/5": {"title": "S3 timeouts", "body": "Requests time out",
-                                "html_url": "u5"},
+                                "html_url": "u5", "closed_at": "2024-01-02T00:05:00Z"},
         "/repos/a/b/issues/6": {"title": "Earlier PR", "pull_request": {}, "html_url": "u6"},
     })
     report = gather_evidence(r.root, find_origin(r.root, "client.py", 2, 2), fake.client(tmp_path))
@@ -157,3 +157,22 @@ def test_history_split_into_later_and_earlier_commits(make_repo):
     report = gather_evidence(r.root, find_origin(r.root, "client.py", 2, 2), client=None)
     assert report.evidence[0].id == f"commit:{later[:12]}"
     assert {e.relation for e in report.evidence[1:]} == {"earlier_version"}
+
+
+def test_closes_claim_downgraded_when_issue_did_not_close_then(make_repo, tmp_path):
+    r = make_repo()
+    r._git("remote", "add", "origin", "https://github.com/a/b.git")
+    sha = r.commit({"client.py": CODE}, "Add retry (#7)")
+    pr = {"number": 7, "title": "Add retry", "merged_at": "2024-01-02T00:00:00Z",
+          "html_url": "u7", "user": {"login": "ada"}, "body": "closes #3"}
+    fake = FakeGitHub({
+        f"/repos/a/b/commits/{sha}/pulls": [pr],
+        "/repos/a/b/pulls/7/comments": [],
+        "/repos/a/b/issues/7/comments": [],
+        "/repos/a/b/issues/3": {"title": "Unrelated 2019 issue", "html_url": "u3",
+                                "closed_at": "2019-05-01T00:00:00Z"},
+    })
+    report = gather_evidence(r.root, find_origin(r.root, "client.py", 2, 2), fake.client(tmp_path))
+    issue = next(e for e in report.evidence if e.id == "issue:3")
+    assert (issue.tier, issue.relation) == (3, "claims_to_close")
+    assert any("#3" in n for n in report.notes)

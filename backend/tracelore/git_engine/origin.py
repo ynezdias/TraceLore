@@ -6,7 +6,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from tracelore.git_engine.classifier import Verdict, classify_commit
+from tracelore.git_engine.classifier import Verdict, classify_commit, is_indent_sensitive
 from tracelore.git_engine.git import BlameLine, GitError, blame, run_git
 
 MAX_HOPS = 8
@@ -33,6 +33,8 @@ class Origin:
     path_at_origin: str
     lines: list[BlameLine]
     skipped: list[SkippedCommit] = field(default_factory=list)
+    # Commits that kept the text but moved it into a different block (newest first).
+    structural: list[SkippedCommit] = field(default_factory=list)
     history: list[CommitInfo] = field(default_factory=list)   # git log -L, newest first
     notes: list[str] = field(default_factory=list)            # limitations worth showing
 
@@ -49,10 +51,13 @@ def find_origin(
     """Find the commit that gave lines [start, end] of `path` their current meaning."""
     ignored: list[str] = load_ignore_revs(repo, rev)
     skipped: list[SkippedCommit] = []
+    structural: list[SkippedCommit] = []
     cur_path, cur_rev, cur_start, cur_end = path, rev, start, end
 
     for _ in range(max_hops + 1):
-        lines = blame(repo, cur_path, cur_start, cur_end, rev=cur_rev, ignore_revs=ignored)
+        # In Python/YAML, indentation is meaning, so don't let blame hide whitespace changes.
+        lines = blame(repo, cur_path, cur_start, cur_end, rev=cur_rev, ignore_revs=ignored,
+                      ignore_whitespace=not is_indent_sensitive(cur_path))
         sha = Counter(b.sha for b in lines).most_common(1)[0][0]
         own = [b for b in lines if b.sha == sha]
         path_then = own[0].orig_path or cur_path
@@ -66,7 +71,12 @@ def find_origin(
             break
 
         verdict = classify_commit(repo, sha, path_then, {b.orig_line for b in own})
-        if not verdict.is_cosmetic or len(skipped) >= max_hops:
+        if verdict.is_structural and len(skipped) + len(structural) < max_hops:
+            # Record it, then keep walking to where the text itself came from.
+            structural.append(SkippedCommit(commit_info(repo, sha), verdict))
+            ignored.append(sha)
+            continue
+        if not verdict.is_cosmetic or len(skipped) + len(structural) >= max_hops:
             break
         skipped.append(SkippedCommit(commit_info(repo, sha), verdict))
         if verdict.moved_from:
@@ -91,6 +101,7 @@ def find_origin(
         path_at_origin=path_then,
         lines=own,
         skipped=skipped,
+        structural=structural,
         history=history,
         notes=notes,
     )

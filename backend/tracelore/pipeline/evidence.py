@@ -10,6 +10,7 @@ Tiers (lower is stronger):
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 
 from tracelore.git_engine.diff import commit_changes, find_change
@@ -28,6 +29,7 @@ TIER_NAMES = {1: "direct on lines", 2: "direct on change", 3: "contextual", 4: "
 MAX_EXCERPT = 1500
 MAX_ISSUES = 10
 MAX_PR_COMMENTS = 20
+CLOSE_WINDOW_DAYS = 3   # a "closes #N" claim must match the issue really closing near merge time
 
 
 @dataclass
@@ -73,8 +75,17 @@ def gather_evidence(
         date=origin.commit.date,
     ))
 
+    for s in origin.structural:
+        ev.append(Evidence(
+            id=f"commit:{s.commit.sha[:12]}", kind="commit", tier=1, relation="restructured_by",
+            title=s.commit.subject, excerpt=_clip(run_git(repo, ["show", "-s", "--format=%B",
+                                                                   s.commit.sha])),
+            url=f"{base}/commit/{s.commit.sha}" if base else "", author=s.commit.author,
+            date=s.commit.date,
+        ))
+
     # history is newest first: commits before the origin in the list came later.
-    skipped = {s.commit.sha for s in origin.skipped}
+    skipped = {s.commit.sha for s in origin.skipped} | {s.commit.sha for s in origin.structural}
     shas = [h.sha for h in origin.history]
     split = shas.index(sha) if sha in shas else len(shas)
     for i, h in enumerate(origin.history):
@@ -113,6 +124,14 @@ def gather_evidence(
                                author=(c.get("user") or {}).get("login", ""),
                                date=(c.get("created_at") or "")[:10]))
 
+    for s in origin.structural:
+        spr = find_pull_request(client, slug, s.commit.sha, s.commit.subject)
+        if spr and (not pr or spr.number != pr.number):
+            ev.append(Evidence(id=f"pr:{spr.number}", kind="pull_request", tier=2,
+                               relation="restructured_in", title=spr.title,
+                               excerpt=_clip(spr.body), url=spr.url, author=spr.author,
+                               date=(spr.merged_at or "")[:10]))
+
     exclude = {pr.number} if pr else set()
     refs = issue_refs(message, "commit", exclude)
     if pr:
@@ -126,13 +145,27 @@ def gather_evidence(
         if not data:
             continue
         kind = "pull_request" if "pull_request" in data else "issue"
+        tier, relation = 2, ref.relation
+        when = (pr.merged_at if pr else None) or origin.commit.date
+        if relation == "closes" and not _closed_near(data.get("closed_at"), when):
+            # e.g. "closes #3193" written for another repo: keep it, but don't trust it.
+            tier, relation = 3, "claims_to_close"
+            report.notes.append(f"#{ref.number} is referenced as closed, but it didn't close "
+                                f"when this change merged; treated as weak evidence")
         ev.append(Evidence(id=f"{'pr' if kind == 'pull_request' else 'issue'}:{ref.number}",
-                           kind=kind, tier=2, relation=ref.relation,
+                           kind=kind, tier=tier, relation=relation,
                            title=data.get("title") or "", excerpt=_clip(data.get("body")),
                            url=data.get("html_url", ""),
                            author=(data.get("user") or {}).get("login", ""),
                            date=(data.get("created_at") or "")[:10]))
     return _sorted(report)
+
+
+def _closed_near(closed_at: str | None, when: str | None) -> bool:
+    if not closed_at or not when:
+        return False
+    gap = date.fromisoformat(closed_at[:10]) - date.fromisoformat(when[:10])
+    return abs(gap.days) <= CLOSE_WINDOW_DAYS
 
 
 def _origin_diff(repo: Path | str, origin: Origin) -> str:

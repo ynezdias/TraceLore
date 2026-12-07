@@ -64,6 +64,7 @@ def blame(
     rev: str = "HEAD",
     ignore_revs: Iterable[str] = (),
     detect_moves: bool = True,
+    ignore_whitespace: bool = True,
 ) -> list[BlameLine]:
     """Blame lines [start, end] of `path` at `rev`.
 
@@ -72,7 +73,9 @@ def blame(
     """
     if start < 1 or end < start:
         raise ValueError(f"invalid line range {start},{end}")
-    args = ["blame", "--line-porcelain", "-w", "-L", f"{start},{end}"]
+    args = ["blame", "--line-porcelain", "-L", f"{start},{end}"]
+    if ignore_whitespace:
+        args.append("-w")
     if detect_moves:
         args += ["-M", "-C", "-C"]
     for sha in ignore_revs:

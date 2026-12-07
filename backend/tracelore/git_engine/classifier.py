@@ -20,12 +20,15 @@ from tracelore.git_engine.git import run_git
 
 COSMETIC = "cosmetic"
 MEANINGFUL = "meaningful"
+STRUCTURAL = "structural"   # same text, re-indented into a different block (Python/YAML)
 
 _FORMAT_MSG = re.compile(
     r"\b(format|formatting|reformat|lint|black|prettier|isort|ruff|gofmt|rustfmt|whitespace|"
     r"style|rename|move)\b",
     re.IGNORECASE,
 )
+# Languages where leading whitespace is syntax: re-indenting can change which block a line is in.
+INDENT_SENSITIVE = (".py", ".pyi", ".yml", ".yaml")
 _BOT_AUTHOR = re.compile(r"(\[bot\]|dependabot|renovate|pre-commit-ci|github-actions)", re.I)
 
 
@@ -41,6 +44,10 @@ class Verdict:
     @property
     def is_cosmetic(self) -> bool:
         return self.kind == COSMETIC
+
+    @property
+    def is_structural(self) -> bool:
+        return self.kind == STRUCTURAL
 
 
 def classify_commit(repo: Path | str, sha: str, path: str, lines: set[int]) -> Verdict:
@@ -66,6 +73,11 @@ def classify_commit(repo: Path | str, sha: str, path: str, lines: set[int]) -> V
             return Verdict(COSMETIC, f"moved from {moved[0]} with the same code", hints,
                            moved_from=moved)
         return Verdict(MEANINGFUL, "lines introduced by this commit", hints)
+
+    if is_indent_sensitive(path) and _selected_lines_reindented(hunks, lines):
+        if hints:
+            return Verdict(COSMETIC, "re-indented by a formatter", hints)
+        return Verdict(STRUCTURAL, "re-indented into a different block", hints)
 
     if all(_whitespace_equal(h) for h in hunks):
         return Verdict(COSMETIC, "whitespace-only change", hints)
@@ -117,6 +129,32 @@ def _find_move_source(
 def _line_key(text: str, path: str) -> list[str]:
     """What a line has to match to count as the same line: code tokens, or text for comments."""
     return code_tokens(text, path) or text.split()
+
+
+def is_indent_sensitive(path: str) -> bool:
+    return path.endswith(INDENT_SENSITIVE)
+
+
+def _selected_lines_reindented(hunks: list[Hunk], lines: set[int]) -> bool:
+    """True if every selected line kept its text but changed its indentation in this commit,
+    even when the commit also added or removed other lines around it (e.g. a new try: block)."""
+    found = False
+    for h in hunks:
+        for n in lines:
+            if not h.new_start <= n < h.new_start + h.new_count:
+                continue
+            new = h.added[n - h.new_start]
+            if not new.strip():
+                continue
+            twins = [old for old in h.removed if old.strip() == new.strip()]
+            if not twins or all(_indent(old) == _indent(new) for old in twins):
+                return False
+            found = True
+    return found
+
+
+def _indent(line: str) -> int:
+    return len(line.expandtabs(8)) - len(line.expandtabs(8).lstrip())
 
 
 def _whitespace_equal(h: Hunk) -> bool:

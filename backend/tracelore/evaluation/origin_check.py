@@ -9,6 +9,7 @@ labeled at, so results don't change when the repo gets new commits.
 from __future__ import annotations
 
 import csv
+import os
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -57,7 +58,8 @@ def load_cases(csv_path: Path) -> list[dict[str, str]]:
 def run_cases(rows: list[dict[str, str]]) -> list[CaseResult]:
     results = []
     for row in rows:
-        repo, rev, path = row["repo"], row["rev"] or "HEAD", row["path"]
+        repo = os.path.expandvars(os.path.expanduser(row["repo"]))   # allow ~/flask, $HOME/flask
+        rev, path = row["rev"] or "HEAD", row["path"]
         start, end = int(row["start"]), int(row["end"] or row["start"])
         case_id = f"{Path(repo).name}:{path}:{start}-{end}"
         try:

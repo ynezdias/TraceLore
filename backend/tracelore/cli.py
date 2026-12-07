@@ -70,6 +70,10 @@ def trace(
             table.add_row(s.commit.sha[:10], s.commit.date, s.commit.subject, reason)
         console.print(table)
 
+    for s in origin.structural:
+        console.print(f"[magenta]Block change:[/magenta] {s.commit.sha[:10]} {s.commit.date} "
+                      f"{s.commit.subject} ({s.verdict.reason})")
+
     for note in origin.notes:
         console.print(f"[yellow]Note:[/yellow] {note}")
 
@@ -79,8 +83,10 @@ def trace(
         for col in ("Commit", "Date", "Author", "Subject", ""):
             table.add_column(col, overflow="fold")
         skipped = {s.commit.sha for s in origin.skipped}
+        moved = {s.commit.sha for s in origin.structural}
         for h in origin.history:
-            tag = "origin" if h.sha == c.sha else ("skipped" if h.sha in skipped else "")
+            tag = ("origin" if h.sha == c.sha else "skipped" if h.sha in skipped
+                   else "block change" if h.sha in moved else "")
             table.add_row(h.sha[:10], h.date, h.author, h.subject, tag)
         console.print(table)
 
