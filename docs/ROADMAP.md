@@ -3,10 +3,10 @@
 ## Week 1: Git engine + Origin Finder
 - [x] Repo setup, CI, safe `git` subprocess wrapper
 - [x] `tracelore blame` with `-w -M -C -C --line-porcelain` parsing
-- [ ] `git log -L` line-history wrapper
-- [ ] Cosmetic-commit classifier (whitespace, rename, token-equivalent, ignore-revs, bulk, bot)
-- [ ] `find_origin` loop using `--ignore-revs`
-- [ ] `tracelore trace` command printing origin, chain and skipped commits
+- [x] `git log -L` line-history wrapper
+- [x] Cosmetic-commit classifier (whitespace, rename, token-equivalent, ignore-revs, bulk, bot)
+- [x] `find_origin` loop using `--ignore-revs`
+- [x] `tracelore trace` command printing origin, chain and skipped commits
 - **Exit check:** correct origin on at least 8 of 10 hand-picked tricky lines
 
 ## Week 2: GitHub linking + storage
