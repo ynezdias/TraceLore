@@ -96,6 +96,16 @@ export interface Investigation {
   steps: Step[];
 }
 
+export interface Health {
+  ok: boolean;
+  version: string;
+  llm: string; // "off", or the provider: gemini | anthropic | fake
+  models?: { answer: string; verifier: string };
+  free_tier?: boolean;
+  warning?: string; // e.g. the Gemini free-tier data-use notice
+  github_token: boolean;
+}
+
 export class ApiError extends Error {}
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
@@ -123,6 +133,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  health: () => call<Health>("/api/health"),
   addRepository: (url: string) =>
     call<Repository>("/api/repositories", { method: "POST", body: JSON.stringify({ url }) }),
   repository: (id: string) => call<Repository>(`/api/repositories/${id}`),

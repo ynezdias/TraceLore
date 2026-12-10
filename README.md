@@ -12,7 +12,7 @@ TraceLore explains why any line of code exists. Select a line, and it traces the
 
 ```
 select lines ─▶ Origin Finder ─▶ evidence (tiers 1-4) ─▶ gaps? ─▶ bounded agent ─▶ synthesis ─▶ checks ─▶ answer
-                 git only          GitHub API, cached      rules     read-only tools   Claude     code + verifier
+                 git only          GitHub API, cached      rules     read-only tools   LLM        code + verifier
 ```
 
 1. **Origin Finder (deterministic).** `git blame -w -M -C -C` with `--ignore-revs`, repeated, walks
@@ -24,17 +24,28 @@ select lines ─▶ Origin Finder ─▶ evidence (tiers 1-4) ─▶ gaps? ─�
    linked, 2 linked from the PR, 3 followed reference, 4 possibly related.
 3. **Gap check (rules).** Missing PR, unfollowed references, reverts, unconfirmed `closes #N`, or a
    custom question open a gap. No gaps, no agent.
-4. **Bounded agent (Claude, LangGraph).** Read-only tools (`get_issue`, `get_pr_discussion`,
+4. **Bounded agent (LLM, LangGraph).** Read-only tools (`get_issue`, `get_pr_discussion`,
    `get_commit_diff`, `search_history`, ...) with hard budgets: 8 tool calls, 60 s, 200k tokens.
    Repository text is wrapped as untrusted data, and the agent cannot run code or write anything.
-5. **Synthesis and checks.** Claude writes claims that each cite evidence IDs. Code drops claims
-   citing unknown IDs. A second, cheaper model (Sonnet) marks each claim supported, partial or
+5. **Synthesis and checks.** The model writes claims that each cite evidence IDs. Code drops claims
+   citing unknown IDs. A second, cheaper model marks each claim supported, partial or
    unsupported, and unsupported claims are removed. Confidence comes from rules over the
    evidence, not from the model. TraceLore **abstains** (says "no documented reason") unless a
    direct claim backed by tier 1–2 evidence survives.
 
-Without a Claude login or API key, TraceLore still runs and shows the origin, timeline and ranked
-evidence without a written answer.
+Models: **Gemini** (free tier works) or **Claude**, chosen with `TRACELORE_LLM_PROVIDER` or by
+which key is set (`GEMINI_API_KEY` first, then `ANTHROPIC_API_KEY`). With no key, a fake model
+writes clearly labeled placeholders so the pipeline still runs; `TRACELORE_LLM=off` shows the
+origin, timeline and ranked evidence without any written answer.
+
+| Provider | Answers and agent | Verifier | Benchmark judge |
+|---|---|---|---|
+| `gemini` | `gemini-3.8-flash` | `gemini-3.5-flash-lite` | `gemini-3.6-flash` |
+| `anthropic` | `claude-opus-5-5` | `claude-sonnet-5-5` | `claude-opus-5-5` |
+
+Override any of them with `TRACELORE_MODEL`, `TRACELORE_VERIFIER_MODEL`, `TRACELORE_JUDGE_MODEL`.
+On Gemini's free tier Google may use prompts to improve its products, so TraceLore warns at
+startup: use public repositories only (set `TRACELORE_GEMINI_TIER=paid` on a paid key).
 
 ## Getting started
 
@@ -45,8 +56,9 @@ cd backend
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -e ".[dev,server]"
 
-ant auth login            # Claude sign-in (or set ANTHROPIC_API_KEY); optional
-export GITHUB_TOKEN=...   # optional, raises GitHub rate limits
+export GEMINI_API_KEY=...  # free key from Google AI Studio; or for Claude: ant auth login
+                           # (then TRACELORE_LLM_PROVIDER=anthropic) or ANTHROPIC_API_KEY
+export GITHUB_TOKEN=...    # optional, raises GitHub rate limits
 
 tracelore trace src/flask/app.py:1186 --repo ~/flask --rev 54e05a28   # origin only, no network
 tracelore ask src/flask/app.py:1186-1187 --repo ~/flask --rev 54e05a28   # cited answer
@@ -69,11 +81,11 @@ Or everything (Postgres, API, web) with Docker: `docker compose up --build`.
 |---|---|
 | Git analysis | git CLI (blame, log -L, diff) through a safe subprocess wrapper |
 | GitHub | REST API via httpx, ETag cache on disk, recorded responses for replay |
-| Model | Claude Opus 5.5 (agent, synthesis), Sonnet 5.5 (verifier), Anthropic Python SDK with server-side refusal fallbacks |
+| Models | One Messages-API-shaped interface: Gemini through the google-genai SDK (function calling, JSON-schema output, thought signatures, 429 backoff), or Claude through the Anthropic SDK (server-side refusal fallbacks) |
 | Agent loop | LangGraph state graph with tool, time and token budgets |
 | API | FastAPI, Server-Sent Events, SQLAlchemy (SQLite locally, Postgres in Docker) |
 | Web | Next.js 16, React 19, TypeScript, Tailwind, Shiki |
-| Quality | pytest (62 tests, no network), ruff, ESLint, GitHub Actions |
+| Quality | pytest (87 tests, no network), ruff, ESLint, GitHub Actions |
 
 ## Repository layout
 
@@ -87,7 +99,9 @@ backend/
     api/          # FastAPI app, SSE streaming, storage, repository cloning
     evaluation/   # benchmark runner and metrics
     investigation.py  # the end-to-end pipeline used by the CLI, API and benchmark
-    llm.py        # Claude client, record/replay, scripted test model
+    llm.py        # provider config, Claude client, prices, record/replay, fake and test models
+    gemini.py     # Gemini client: request/response translation, retries
+    metrics.py    # one metrics.jsonl line per investigation
   tests/
 frontend/         # Next.js web app
 eval/

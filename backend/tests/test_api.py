@@ -144,3 +144,17 @@ def test_investigation_failure_is_reported(client, make_repo):
     assert inv["status"] == "failed" and "kaput" in inv["error"]
     with client.stream("GET", f"/api/investigations/{inv_id}/events") as resp:
         assert "event: failed" in "".join(resp.iter_text())
+
+
+def test_health_reports_provider_and_free_tier_warning(client, monkeypatch):
+    from tracelore.llm import FREE_TIER_WARNING, FakeLLM
+
+    monkeypatch.setenv("TRACELORE_LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("TRACELORE_GEMINI_TIER", "free")
+    gemini_like = FakeLLM()
+    gemini_like.provider = "gemini"
+    api.app.state.llm_factory = lambda: gemini_like
+    body = client.get("/api/health").json()
+    assert body["llm"] == "gemini" and body["free_tier"] is True
+    assert body["warning"] == FREE_TIER_WARNING
+    assert body["models"] == {"answer": "gemini-3.8-flash", "verifier": "gemini-3.5-flash-lite"}

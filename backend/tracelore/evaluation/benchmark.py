@@ -52,11 +52,14 @@ from tracelore.investigation import (
     investigate,
     read_selection,
 )
-from tracelore.llm import DEFAULT_MODEL, LLM, LLMError, Usage
+from tracelore.llm import LLM, LLMError, ModelConfig, Usage, model_config
 from tracelore.pipeline.evidence import Evidence, EvidenceReport, _clip
 
 SYSTEMS = ["b0", "b1", "full", "no_classifier", "no_review_comments", "no_verifier"]
-JUDGE_MODEL = DEFAULT_MODEL
+
+
+class BenchmarkStopped(RuntimeError):
+    """The run stopped early (e.g. a used-up daily quota); rerun with --resume to continue."""
 
 
 @dataclass
@@ -129,7 +132,7 @@ def resolve_repo(q: Question, repo_map: dict[str, str], clone_dir: Path) -> Path
 # -- systems -----------------------------------------------------------------------------------
 
 
-def run_b0(repo: Path, q: Question, llm: LLM,
+def run_b0(repo: Path, q: Question, llm: LLM, model: str,
            ) -> tuple[str, list[Evidence], Answer, Usage, dict[str, Any]]:
     """git blame on the line, then an LLM summarizes that commit. No verifier."""
     t0 = time.monotonic()
@@ -149,7 +152,7 @@ def run_b0(repo: Path, q: Question, llm: LLM,
     context = (f"Selected lines {q.start}-{q.end} of {q.path}:\n" + "\n".join(code)
                + f"\n\nLast commit to touch them (git blame): commit:{sha[:12]}")
     t1 = time.monotonic()
-    draft, usage = synthesize(llm, model=DEFAULT_MODEL, question=q.question, context=context,
+    draft, usage = synthesize(llm, model=model, question=q.question, context=context,
                               evidence=[ev])
     t2 = time.monotonic()
     claims, removed = check_citations(draft, [ev])
@@ -164,8 +167,9 @@ def run_b0(repo: Path, q: Question, llm: LLM,
     return sha, [ev], answer, usage, metrics
 
 
-def system_options(system: str, question: str) -> Options:
-    opts = Options(question=question)
+def system_options(system: str, question: str, models: ModelConfig | None = None) -> Options:
+    models = models or model_config()
+    opts = Options(question=question, model=models.model, verifier_model=models.verifier_model)
     if system == "b1":
         opts.use_agent = opts.use_verifier = False
     elif system == "no_classifier":
@@ -180,34 +184,40 @@ def system_options(system: str, question: str) -> Options:
 
 
 def run_one(system: str, q: Question, repo: Path, llm: LLM, github: GitHubClient | None,
-            judge: LLM | None) -> Prediction:
+            judge: LLM | None, models: ModelConfig | None = None) -> Prediction:
+    models = models or model_config()
     pred = Prediction(question_id=q.id, system=system)
     t0 = time.monotonic()
     try:
         if system == "b0":
-            sha, evidence, answer, usage, pred.metrics = run_b0(repo, q, llm)
+            sha, evidence, answer, usage, pred.metrics = run_b0(repo, q, llm, models.model)
         else:
             result = investigate(repo, q.path, q.start, q.end, rev=q.rev, llm=llm, github=github,
-                                 options=system_options(system, q.question))
+                                 options=system_options(system, q.question, models))
             sha, evidence, answer, usage = (result.origin.commit.sha, result.evidence,
                                             result.answer, result.usage)
             pred.metrics = result.metrics
         pred.latency_s = time.monotonic() - t0
         pred.origin_sha, pred.evidence_ids = sha, [e.id for e in evidence]
         pred.answer = answer.model_dump()
-        if judge is not None and answer.claims:
-            pred.judgments = judge_claims(judge, answer, evidence)
         pred.usage = usage.to_dict()
+        if answer.mode == "evidence_only":
+            # The model failed mid-investigation (rate limit, quota, outage): not a real answer,
+            # so it counts as an error and --resume runs it again.
+            pred.error = "ModelUnavailable: " + "; ".join(answer.limitations)
+            return pred
+        if judge is not None and answer.claims:
+            pred.judgments = judge_claims(judge, answer, evidence, models.judge_model)
     except (GitError, GitHubError, LLMError, InvestigationError, FileNotFoundError) as exc:
         pred.latency_s = time.monotonic() - t0
         pred.error = f"{type(exc).__name__}: {exc}"
     return pred
 
 
-def judge_claims(judge_llm: LLM, answer: Answer, evidence: list[Evidence],
+def judge_claims(judge_llm: LLM, answer: Answer, evidence: list[Evidence], model: str,
                  ) -> list[dict[str, Any]]:
     """Ask a judge model whether each claim's cited excerpts support it."""
-    verdicts, _, _ = judge(judge_llm, model=JUDGE_MODEL, summary=answer.summary,
+    verdicts, _, _ = judge(judge_llm, model=model, summary=answer.summary,
                            claims=answer.claims, evidence=evidence, effort="high")
     return [{"claim": c.text, "support": c.support, "source_ids": c.source_ids,
              "verdict": v["verdict"], "reason": v.get("reason", "")}
@@ -268,7 +278,7 @@ def score(questions: list[Question], preds: list[Prediction]) -> dict[str, Any]:
     abstain = [(not by_q[p.question_id].answerable, bool(p.answer and p.answer["abstained"]))
                for p in ok]
     latency = [p.latency_s for p in ok]
-    cost = [p.usage.get("cost_usd", 0.0) for p in ok]
+    cost = [p.usage.get("cost_usd", 0.0) for p in ok if not p.usage.get("unpriced_calls")]
 
     # Time saved: only questions where the labeler recorded how long the manual answer took.
     timed = [(by_q[p.question_id].manual_minutes * 60, p.latency_s) for p in ok
@@ -374,9 +384,11 @@ def results_markdown(scores: dict[str, dict[str, Any]], *, questions: list[Quest
         f"Latest full run: {created_at} UTC, {len(questions)} hand-labeled questions "
         f"({', '.join(f'{n} {c}' for c, n in sorted(cats.items()))}); "
         f"{timed} with a recorded manual time.",
-        f"TraceLore {versions.get('tracelore')}, prompt {versions.get('prompt')}, "
-        f"model {versions.get('model')}, judge {versions.get('judge_model')}. "
-        f"Every prediction and judgment: `{run_file}`.",
+        f"TraceLore {versions.get('tracelore')}, prompt {versions.get('prompt')}; "
+        f"provider {versions.get('provider')}: answers `{versions.get('model')}`, verifier "
+        f"`{versions.get('verifier_model')}`, citation judge `{versions.get('judge_model')}`"
+        + (" (free tier; costs are paid-tier estimates)" if versions.get("free_tier") else "")
+        + f". Every prediction and judgment: `{run_file}`.",
         "",
         "Systems: **b0** git blame + one LLM call; **b1** Origin Finder + PR evidence + one LLM "
         "call; **full** adds the gap-filling agent and the fact-checking verifier. "
@@ -390,34 +402,73 @@ def results_markdown(scores: dict[str, dict[str, Any]], *, questions: list[Quest
 def run_benchmark(questions: list[Question], systems: list[str], *, repo_map: dict[str, str],
                   clone_dir: Path, llm: LLM, github: GitHubClient | None, judge: LLM | None,
                   out_dir: Path, progress: Any = None, publish_dir: Path | None = None,
+                  models: ModelConfig | None = None, resume: bool = False,
                   ) -> tuple[dict[str, Any], Path]:
     """Run, score, and save run-<time>.json/.md in out_dir. With publish_dir (only for a run
-    over every labeled question), also overwrite publish_dir/results.md and results.json."""
+    over every labeled question), also overwrite publish_dir/results.md and results.json.
+
+    Each finished prediction is appended to out_dir/checkpoint.jsonl. With resume=True, the
+    successful ones recorded there for the same models are reused instead of run again, so a
+    run stopped by a quota or Ctrl+C continues where it left off.
+    """
+    models = models or model_config()
+    versions = {"tracelore": __version__, "prompt": PROMPT_VERSION, **models.as_versions(),
+                "judge_model": models.judge_model if judge else "none"}
+    fingerprint = json.dumps(versions, sort_keys=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    checkpoint = out_dir / "checkpoint.jsonl"
+    done: dict[tuple[str, str], Prediction] = {}
+    if resume and checkpoint.exists():
+        for line in checkpoint.read_text(encoding="utf-8").splitlines():
+            row = json.loads(line)
+            if row.get("fingerprint") == fingerprint and not row["prediction"]["error"]:
+                p = Prediction(**row["prediction"])
+                done[(p.system, p.question_id)] = p
+    elif checkpoint.exists():
+        checkpoint.unlink()
+
     preds: dict[str, list[Prediction]] = {s: [] for s in systems}
-    for q in questions:
-        try:
-            repo = resolve_repo(q, repo_map, clone_dir)
-        except FileNotFoundError as exc:
+    stopped = ""
+    with checkpoint.open("a", encoding="utf-8") as ckpt:
+        for q in questions:
+            if stopped:
+                break
+            try:
+                repo = resolve_repo(q, repo_map, clone_dir)
+            except FileNotFoundError as exc:
+                for s in systems:
+                    preds[s].append(Prediction(q.id, s, error=str(exc)))
+                continue
             for s in systems:
-                preds[s].append(Prediction(q.id, s, error=str(exc)))
-            continue
-        for s in systems:
-            p = run_one(s, q, repo, llm, github, judge)
-            preds[s].append(p)
-            if progress:
-                progress(q, p)
+                if (s, q.id) in done:
+                    p = done[(s, q.id)]
+                else:
+                    p = run_one(s, q, repo, llm, github, judge, models)
+                    ckpt.write(json.dumps({"fingerprint": fingerprint,
+                                           "prediction": asdict(p)}) + "\n")
+                    ckpt.flush()
+                preds[s].append(p)
+                if progress:
+                    progress(q, p)
+                if "daily quota" in p.error:
+                    stopped = p.error
+                    break
+    if stopped:
+        raise BenchmarkStopped(f"{stopped}. Finished predictions are saved in {checkpoint}; "
+                               f"rerun with --resume to continue.")
+
     scores = {s: score(questions, preds[s]) for s in systems}
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
-    out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"run-{stamp}.json"
-    versions = {"tracelore": __version__, "prompt": PROMPT_VERSION, "model": DEFAULT_MODEL,
-                "judge_model": JUDGE_MODEL if judge else "none"}
     path.write_text(json.dumps({
         "created_at": stamp, "systems": systems, "scores": scores, "versions": versions,
+        "resumed_predictions": sum(1 for v in preds.values() for p in v
+                                   if (p.system, p.question_id) in done),
         "questions": [asdict(q) for q in questions],
         "predictions": {s: [asdict(p) for p in v] for s, v in preds.items()},
     }, indent=2), encoding="utf-8")
     (out_dir / f"run-{stamp}.md").write_text(results_table(scores) + "\n", encoding="utf-8")
+    checkpoint.unlink(missing_ok=True)
     if publish_dir is not None:
         publish_dir.mkdir(parents=True, exist_ok=True)
         try:
@@ -431,6 +482,6 @@ def run_benchmark(questions: list[Question], systems: list[str], *, repo_map: di
             "created_at": stamp, "run_file": run_file, "questions": len(questions),
             "categories": {c: sum(q.category == c for q in questions)
                            for c in sorted({q.category for q in questions})},
-            "systems": systems,
-            "versions": versions, "scores": scores}, indent=2), encoding="utf-8")
+            "systems": systems, "versions": versions, "scores": scores}, indent=2),
+            encoding="utf-8")
     return scores, path

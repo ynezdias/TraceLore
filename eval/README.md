@@ -23,7 +23,7 @@ A metric with no data is shown as `–`, never as zero.
 | Abstention accuracy / F1 | Said "not documented" exactly when gold says `answerable: false`; F1 treats "should abstain" as the positive class. |
 | Claims removed / answer | Draft claims dropped by the citation check plus the fact-checking verifier. |
 | Latency p50 / p95, time per stage | Wall time per question, and the median per stage: origin, github (evidence gathering), agent, synthesize, verify. |
-| Cost / question | From token counts and the price table in `backend/tracelore/llm.py`. |
+| Cost / question | Paid-tier estimate from token counts and the per-provider price table in `backend/tracelore/llm.py` (empty for a model with no price). |
 | GitHub calls, cache hit rate | HTTP requests per question; share of lookups answered from the cache. |
 | No agent loop | Share of questions answered without the gap-filling agent ("deterministic first"). |
 | Median time saved | Per question with a recorded `manual_minutes`: manual time minus TraceLore's time. |
@@ -56,15 +56,28 @@ Aim for 30–50 questions across the four categories (`documented`, `cosmetic_cr
 
 ```bash
 cd backend
-ant auth login          # or set ANTHROPIC_API_KEY; GITHUB_TOKEN raises the GitHub rate limit
+export GEMINI_API_KEY=...     # or ANTHROPIC_API_KEY; GITHUB_TOKEN raises the GitHub rate limit
 tracelore bench run --systems b0,b1,full,no_classifier,no_review_comments,no_verifier \
-  --repo-map pallets/flask=~/flask
+  --repo-map pallets/flask=~/flask --max-rpm 10
 ```
 
-Every GitHub and model response is recorded under `fixtures/` (`github/` and `llm/`). Later runs
-with `--replay` use only those recordings: no network, no cost, same numbers. CI runs
-`tracelore bench run --ci --replay` once `fixtures/llm/` exists, so commit the fixtures for the
-`ci: true` questions.
+The run prints which provider and models it uses: answers, verifier and a **different** judge
+model for citation precision (both are recorded in `results.md` and `results.json`). It refuses
+to score the fake model.
+
+**Free tier.** `--max-rpm` spaces live model calls; check your project's per-minute and per-day
+limits in AI Studio (https://aistudio.google.com/rate-limit) and stay under them. A 429 is
+retried with backoff (honoring Google's suggested delay). When the daily quota runs out the run
+stops, keeping every finished prediction in `results/checkpoint.jsonl`; after the quota resets
+(midnight Pacific), rerun the same command with `--resume`. A question where the model failed
+counts as an error, not as an answer, and is run again on resume. Costs are logged as paid-tier
+estimates, with `free_tier: true` in the metrics.
+
+Every GitHub and model response is recorded under `fixtures/` (`github/` and
+`llm/<provider>/`, where `models.json` names the models used). Later runs with `--replay` use
+only those recordings and the provider and models they were made with: no keys, no network, no
+cost, same numbers. CI runs `tracelore bench run --ci --replay` once `fixtures/llm/` exists, so
+commit the fixtures for the `ci: true` questions.
 
 Each run is saved as `results/run-<timestamp>.json` (every prediction, claim judgment and
 version) with a Markdown table next to it. A run over all labeled questions (no `--ci`, no

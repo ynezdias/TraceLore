@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { api, ApiError } from "@/lib/api";
 
@@ -27,6 +27,23 @@ export default function RepoForm() {
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Provider notices from the API, e.g. that Gemini's free tier may use prompts.
+  useEffect(() => {
+    let live = true;
+    api
+      .health()
+      .then((h) => {
+        if (live && h.warning) setNotice(h.warning);
+      })
+      .catch(() => {
+        /* the form reports an unreachable API when it is used */
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   async function open(repoUrl: string, query: Record<string, string> = {}) {
     setBusy(true);
@@ -43,6 +60,11 @@ export default function RepoForm() {
 
   return (
     <div className="mt-8">
+      {notice && (
+        <p className="mb-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          {notice}
+        </p>
+      )}
       <form
         className="flex flex-col gap-2 sm:flex-row"
         onSubmit={(e) => {

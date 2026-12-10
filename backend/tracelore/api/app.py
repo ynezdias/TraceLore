@@ -16,9 +16,12 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 import uuid
+from collections.abc import AsyncIterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -57,10 +60,25 @@ from tracelore.investigation import (
     investigate,
     read_selection,
 )
-from tracelore.llm import default_llm
+from tracelore.llm import LLMError, default_llm, model_config
 from tracelore.metrics import log_metrics, metrics_record
 
-app = FastAPI(title="TraceLore", version=__version__)
+log = logging.getLogger("tracelore")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    # Said once at startup, in the server log; /api/health carries it for the web page.
+    try:
+        warning = model_config().warning
+    except LLMError as exc:
+        warning = str(exc)
+    if warning and os.environ.get("TRACELORE_LLM", "").lower() not in ("off", "none", "0"):
+        log.warning(warning)
+    yield
+
+
+app = FastAPI(title="TraceLore", version=__version__, lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[o.strip() for o in os.environ.get(
@@ -105,9 +123,15 @@ class RepoIn(BaseModel):
 
 @app.get("/api/health")
 def health() -> dict[str, Any]:
-    return {"ok": True, "version": __version__,
-            "llm": "off" if app.state.llm_factory() is None else "claude",
-            "github_token": bool(os.environ.get("GITHUB_TOKEN"))}
+    llm = app.state.llm_factory()
+    body: dict[str, Any] = {"ok": True, "version": __version__,
+                            "llm": "off" if llm is None else getattr(llm, "provider", "unknown"),
+                            "github_token": bool(os.environ.get("GITHUB_TOKEN"))}
+    if llm is not None:
+        config = model_config()
+        body.update(models={"answer": config.model, "verifier": config.verifier_model},
+                    free_tier=config.free_tier, warning=config.warning)
+    return body
 
 
 @app.get("/api/repositories")

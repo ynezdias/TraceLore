@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from tracelore.investigation import Result
+from tracelore.llm import model_config
 
 SCHEMA_VERSION = 1
 _lock = threading.Lock()
@@ -61,7 +62,12 @@ def metrics_record(result: Result, *, source: str, repo: str | None = None) -> d
         "tokens": {"input": u.input_tokens, "output": u.output_tokens,
                    "cache_read": u.cache_read_input_tokens,
                    "cache_write": u.cache_creation_input_tokens},
-        "cost_usd": round(u.cost_usd, 6),
+        # Paid-tier price estimate even on a free tier (empty when a model has no price entry);
+        # free_tier says whether anything was actually billed.
+        "cost_usd": None if u.unpriced_calls else round(u.cost_usd, 6),
+        "provider": result.versions.get("provider", "none"),
+        "free_tier": result.versions.get("provider") == "gemini" and model_config(
+            "gemini").free_tier,
         "confidence": a.confidence.model_dump(),
         "versions": result.versions,
     }

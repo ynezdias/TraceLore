@@ -29,7 +29,7 @@ from tracelore.agent.tools import ToolBox
 from tracelore.git_engine.git import GitError, run_git
 from tracelore.git_engine.origin import Origin, find_origin
 from tracelore.github.client import GitHubClient, GitHubError
-from tracelore.llm import DEFAULT_MODEL, DEFAULT_VERIFIER_MODEL, LLM, LLMError, Usage
+from tracelore.llm import LLM, LLMError, Usage, model_config
 from tracelore.pipeline.evidence import TIER_NAMES, Evidence, gather_evidence
 
 DEFAULT_QUESTION = "Why does this code exist?"
@@ -39,8 +39,9 @@ MAX_SELECTION_LINES = 200
 @dataclass
 class Options:
     question: str = DEFAULT_QUESTION
-    model: str = DEFAULT_MODEL
-    verifier_model: str = DEFAULT_VERIFIER_MODEL
+    # From TRACELORE_LLM_PROVIDER / TRACELORE_MODEL / TRACELORE_VERIFIER_MODEL (see llm.py).
+    model: str = field(default_factory=lambda: model_config().model)
+    verifier_model: str = field(default_factory=lambda: model_config().verifier_model)
     synthesis_effort: str = "high"
     agent_effort: str = "medium"
     verifier_effort: str = "medium"
@@ -205,6 +206,7 @@ def investigate(
                          for s in origin.structural))
 
     versions = {"tracelore": __version__, "prompt": PROMPT_VERSION,
+                "provider": getattr(llm, "provider", "unknown") if llm else "none",
                 "model": opts.model if llm else "none",
                 "verifier_model": opts.verifier_model if (llm and opts.use_verifier) else "none"}
 

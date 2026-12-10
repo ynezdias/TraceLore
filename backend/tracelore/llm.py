@@ -1,11 +1,22 @@
-"""One LLM interface, so the model can be swapped for eval runs without code changes.
+"""One LLM interface, so the provider and model can be swapped without code changes.
 
-`AnthropicLLM` calls Claude through the official SDK. `RecordReplayLLM` records responses to disk
-keyed by the exact request, then replays them, which makes evaluation runs repeatable and free.
-`ScriptedLLM` returns canned responses for tests.
+Requests use the Messages API shape (`messages`, `tools`, `output_config`, ...) everywhere.
+`AnthropicLLM` sends them to Claude; `GeminiLLM` (tracelore.gemini) translates them for Gemini;
+`FakeLLM` answers with labeled placeholders when no key is set. `RecordReplayLLM` records
+responses to disk keyed by provider and exact request, then replays them, which makes evaluation
+runs repeatable and free. `ScriptedLLM` returns canned responses for tests.
 
 Responses are normalized to plain dicts (`LLMResponse.content`), so assistant turns can be sent
-back to the API unchanged, thinking blocks included, as multi-turn tool use requires.
+back unchanged, thinking blocks and Gemini thought signatures included, as multi-turn tool use
+requires.
+
+Which provider and models (all overridable from the environment):
+  TRACELORE_LLM_PROVIDER   gemini | anthropic | fake. Default: gemini if GEMINI_API_KEY is set,
+                           else anthropic if ANTHROPIC_API_KEY is set, else fake (with a warning)
+  TRACELORE_MODEL          answers and the agent
+  TRACELORE_VERIFIER_MODEL the fact-checking pass
+  TRACELORE_JUDGE_MODEL    the benchmark's citation-precision judge
+  TRACELORE_GEMINI_TIER    free (default) | paid
 """
 
 from __future__ import annotations
@@ -13,8 +24,11 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
+import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -24,12 +38,84 @@ FALLBACK_BETA = "server-side-fallback-2026-07-01"
 # Models that get server-side refusal fallbacks: if a safety classifier declines a request,
 # the API re-runs it on a fallback model inside the same call.
 FALLBACK_MODELS = {"claude-opus-5-5", "claude-sonnet-5-5"}
-# USD per million tokens (input, output); cache writes cost 1.25x input, cache reads 0.1x.
-PRICES = {
-    "claude-opus-5-5": (4.00, 20.00),
-    "claude-sonnet-5-5": (2.00, 10.00),
-    "claude-haiku-5-5": (0.10, 0.50),
+
+PROVIDERS = ("gemini", "anthropic", "fake")
+# (answer/agent model, verifier model, judge model). Gemini defaults are stable models with a
+# free tier (AI Studio, December 2026); the judge differs from the answer model.
+DEFAULT_MODELS = {
+    "anthropic": (DEFAULT_MODEL, DEFAULT_VERIFIER_MODEL, DEFAULT_MODEL),
+    "gemini": ("gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash"),
+    "fake": ("fake-model", "fake-model", "fake-judge"),
 }
+FREE_TIER_WARNING = "Free-tier prompts may be used by Google; use public repos only."
+
+# Paid-tier USD per million tokens: (in effect from, input, output, cache read). The latest
+# entry whose date has passed applies. Anthropic cache writes cost 1.25x input. A model missing
+# here gets no cost estimate (reported as empty, never as $0).
+PRICES: dict[str, dict[str, list[tuple[str, float, float, float]]]] = {
+    "anthropic": {
+        "claude-opus-5-5": [("2000-01-01", 4.00, 20.00, 0.40)],
+        "claude-sonnet-5-5": [("2000-01-01", 2.00, 10.00, 0.20)],
+        "claude-haiku-5-5": [("2000-01-01", 0.10, 0.50, 0.01)],
+    },
+    "gemini": {   # https://ai.google.dev/gemini-api/docs/pricing (Standard tier; thinking = output)
+        "gemini-3.8-flash": [("2000-01-01", 0.75, 3.75, 0.075),
+                             ("2027-01-01", 1.50, 7.50, 0.15)],
+        "gemini-3.6-flash": [("2000-01-01", 0.75, 3.75, 0.075),
+                             ("2027-01-01", 1.50, 7.50, 0.15)],
+        "gemini-3.5-flash-lite": [("2000-01-01", 0.30, 2.50, 0.03)],
+        "gemini-3.1-flash-lite": [("2000-01-01", 0.25, 1.50, 0.025)],
+    },
+}
+
+
+def provider_of(model: str) -> str:
+    return "gemini" if model.startswith("gemini") else "fake" if model.startswith("fake") \
+        else "anthropic"
+
+
+@dataclass(frozen=True)
+class ModelConfig:
+    provider: str
+    model: str
+    verifier_model: str
+    judge_model: str
+    free_tier: bool = False
+    warning: str = ""
+
+    def as_versions(self) -> dict[str, Any]:
+        return {"provider": self.provider, "model": self.model,
+                "verifier_model": self.verifier_model, "judge_model": self.judge_model,
+                "free_tier": self.free_tier}
+
+
+def model_config(provider: str | None = None) -> ModelConfig:
+    """Provider and model names from the environment (read on every call)."""
+    env = os.environ
+    warning = ""
+    provider = (provider or env.get("TRACELORE_LLM_PROVIDER", "")).strip().lower()
+    if not provider:
+        if env.get("GEMINI_API_KEY") or env.get("GOOGLE_API_KEY"):
+            provider = "gemini"
+        elif env.get("ANTHROPIC_API_KEY") or env.get("ANTHROPIC_AUTH_TOKEN"):
+            provider = "anthropic"
+        else:
+            provider = "fake"
+            warning = ("No GEMINI_API_KEY or ANTHROPIC_API_KEY is set, so the fake model "
+                       "writes placeholder answers. (Signed in with `ant auth login`? Set "
+                       "TRACELORE_LLM_PROVIDER=anthropic.)")
+    if provider not in PROVIDERS:
+        raise LLMError(f"TRACELORE_LLM_PROVIDER must be one of {', '.join(PROVIDERS)}, "
+                       f"not {provider!r}")
+    answer, verifier, judge_model = DEFAULT_MODELS[provider]
+    free = provider == "gemini" and env.get("TRACELORE_GEMINI_TIER", "free").lower() != "paid"
+    if free:
+        warning = FREE_TIER_WARNING
+    return ModelConfig(provider=provider,
+                       model=env.get("TRACELORE_MODEL") or answer,
+                       verifier_model=env.get("TRACELORE_VERIFIER_MODEL") or verifier,
+                       judge_model=env.get("TRACELORE_JUDGE_MODEL") or judge_model,
+                       free_tier=free, warning=warning)
 
 
 class LLMError(RuntimeError):
@@ -48,6 +134,7 @@ class Usage:
     cache_creation_input_tokens: int = 0
     calls: int = 0
     cost_usd: float = 0.0
+    unpriced_calls: int = 0     # calls to a model with no price entry: cost unknown, not zero
 
     @property
     def total_tokens(self) -> int:
@@ -61,6 +148,7 @@ class Usage:
         self.cache_creation_input_tokens += other.cache_creation_input_tokens
         self.calls += other.calls
         self.cost_usd += other.cost_usd
+        self.unpriced_calls += other.unpriced_calls
 
     def to_dict(self) -> dict[str, Any]:
         return {**self.__dict__, "cost_usd": round(self.cost_usd, 6)}
@@ -98,11 +186,37 @@ class LLM(Protocol):
         ...
 
 
-def estimate_cost(model: str, usage: Usage) -> float:
-    price_in, price_out = PRICES.get(model, (0.0, 0.0))
+def price_for(model: str, provider: str | None = None, on: date | None = None,
+              ) -> tuple[float, float, float] | None:
+    """(input, output, cache read) USD per million tokens, or None when the model is unpriced."""
+    entries = PRICES.get(provider or provider_of(model), {}).get(model)
+    if not entries:
+        return None
+    today = (on or datetime.now(UTC).date()).isoformat()
+    current = [e for e in entries if e[0] <= today] or entries[:1]
+    return current[-1][1:]
+
+
+def estimate_cost(model: str, usage: Usage, provider: str | None = None,
+                  on: date | None = None) -> float | None:
+    """Paid-tier price of one call, or None if the model has no price entry."""
+    price = price_for(model, provider, on)
+    if price is None:
+        return None
+    price_in, price_out, price_cache = price
     return (usage.input_tokens * price_in + usage.output_tokens * price_out
             + usage.cache_creation_input_tokens * price_in * 1.25
-            + usage.cache_read_input_tokens * price_in * 0.1) / 1_000_000
+            + usage.cache_read_input_tokens * price_cache) / 1_000_000
+
+
+def priced(usage: Usage, model: str, provider: str | None = None) -> Usage:
+    """Fill in usage.cost_usd, or count the call as unpriced."""
+    cost = estimate_cost(model, usage, provider)
+    if cost is None:
+        usage.unpriced_calls = usage.calls or 1
+    else:
+        usage.cost_usd = cost
+    return usage
 
 
 class AnthropicLLM:
@@ -111,6 +225,8 @@ class AnthropicLLM:
     Credentials resolve the SDK's usual way: ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, or a profile
     from `ant auth login`.
     """
+
+    provider = "anthropic"
 
     def __init__(self, client: Any = None, fallbacks: bool = True) -> None:
         import anthropic
@@ -163,43 +279,140 @@ class AnthropicLLM:
             cache_creation_input_tokens=u.get("cache_creation_input_tokens") or 0,
             calls=1,
         )
-        response.usage.cost_usd = estimate_cost(response.model, response.usage)
+        priced(response.usage, response.model, "anthropic")
         return response
 
 
-def request_key(params: dict[str, Any]) -> str:
-    return hashlib.sha256(json.dumps(params, sort_keys=True, default=str).encode()).hexdigest()
+def request_key(params: dict[str, Any], provider: str = "anthropic") -> str:
+    keyed = {**params, "_provider": provider} if provider != "anthropic" else params
+    return hashlib.sha256(json.dumps(keyed, sort_keys=True, default=str).encode()).hexdigest()
 
 
 class RecordReplayLLM:
     """Replays recorded responses; records new ones when given a live `inner` LLM.
 
-    With inner=None it is replay-only: an unrecorded request raises LLMError, so a changed prompt
-    can't silently fall through to a live (billed) call during an eval run.
+    Recordings live in <fixtures_dir>/<provider>/, one JSON file per request, each storing the
+    provider and model; models.json there names the models they were recorded with, so a
+    replay (in CI, with no keys) can pick the same ones. With inner=None it is replay-only: an
+    unrecorded request raises LLMError, so a changed prompt can't silently fall through to a
+    live (billed) call during an eval run.
     """
 
-    def __init__(self, fixtures_dir: Path | str, inner: LLM | None = None) -> None:
-        self.dir = Path(fixtures_dir)
+    def __init__(self, fixtures_dir: Path | str, inner: LLM | None = None,
+                 provider: str | None = None, models: ModelConfig | None = None) -> None:
+        self.provider = provider or model_config().provider
+        self.dir = Path(fixtures_dir) / self.provider
         self.dir.mkdir(parents=True, exist_ok=True)
         self.inner = inner
+        self.models = models
         self.replayed = 0
         self.recorded = 0
 
     def create(self, **params: Any) -> LLMResponse:
-        path = self.dir / f"{request_key(params)}.json"
+        path = self.dir / f"{request_key(params, self.provider)}.json"
         if path.exists():
             self.replayed += 1
             return LLMResponse.from_dict(json.loads(path.read_text(encoding="utf-8")))
         if self.inner is None:
-            raise LLMError(f"replay mode: no recorded response for this request ({path.name})")
+            raise LLMError(f"replay mode: no recorded {self.provider} response for this "
+                           f"request ({path.name})")
         response = self.inner.create(**params)
-        path.write_text(json.dumps(response.to_dict(), sort_keys=True), encoding="utf-8")
+        path.write_text(json.dumps({**response.to_dict(), "provider": self.provider},
+                                   sort_keys=True), encoding="utf-8")
+        if self.models is not None and self.recorded == 0:
+            (self.dir / "models.json").write_text(json.dumps(
+                self.models.as_versions(), indent=2), encoding="utf-8")
         self.recorded += 1
         return response
 
 
+def recorded_config(fixtures_dir: Path | str, provider: str | None = None) -> ModelConfig:
+    """The provider and models a set of recordings was made with (for --replay)."""
+    root = Path(fixtures_dir)
+    provider = provider or os.environ.get("TRACELORE_LLM_PROVIDER", "").strip().lower() or None
+    if provider is None:
+        found = sorted(p.parent.name for p in root.glob("*/models.json"))
+        if len(found) != 1:
+            raise LLMError(f"cannot tell which provider's recordings to replay in {root} "
+                           f"(found: {', '.join(found) or 'none'}); set TRACELORE_LLM_PROVIDER")
+        provider = found[0]
+    manifest = root / provider / "models.json"
+    if not manifest.exists():
+        raise LLMError(f"no {provider} recordings in {root} (missing {manifest.name})")
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    return ModelConfig(provider=provider, model=data["model"],
+                       verifier_model=data["verifier_model"], judge_model=data["judge_model"],
+                       free_tier=bool(data.get("free_tier")))
+
+
+class RateLimitedLLM:
+    """Spaces live calls to at most `rpm` per minute (free tiers count requests per minute)."""
+
+    def __init__(self, inner: LLM, rpm: float, clock: Callable[[], float] = time.monotonic,
+                 sleep: Callable[[float], None] = time.sleep) -> None:
+        self.inner, self.interval = inner, 60.0 / rpm
+        self.provider = getattr(inner, "provider", "unknown")
+        self._clock, self._sleep = clock, sleep
+        self._next = 0.0
+
+    def create(self, **params: Any) -> LLMResponse:
+        wait = self._next - self._clock()
+        if wait > 0:
+            self._sleep(wait)
+        self._next = max(self._clock(), self._next) + self.interval
+        return self.inner.create(**params)
+
+
+class FakeLLM:
+    """Labeled placeholder answers, so the whole pipeline runs without any API key.
+
+    It never claims to explain anything: the summary and the single claim say they are
+    placeholders, and the benchmark refuses to score it.
+    """
+
+    provider = "fake"
+    NOTE = "Generated by the fake model: no API key is configured, so this is not an explanation."
+
+    def create(self, **params: Any) -> LLMResponse:
+        props = ((((params.get("output_config") or {}).get("format") or {}).get("schema") or {})
+                 .get("properties") or {})
+        text = _all_text(params.get("messages") or [])
+        if "claims" in props:
+            ids = re.findall(r'<evidence id="([^"]+)"', text)
+            data: dict[str, Any] = {
+                "summary": f"[Fake model] {self.NOTE}", "rationale_documented": bool(ids),
+                "claims": [{"text": "[Fake model] Placeholder claim citing the first evidence "
+                                    "item.", "source_ids": ids[:1], "support": "inferred"}]
+                if ids else [],
+                "limitations": [self.NOTE]}
+            out = json.dumps(data)
+        elif "verdicts" in props:
+            n = len(re.findall(r'<claim n="\d+">', text))
+            out = json.dumps({"verdicts": [{"claim": i, "verdict": "supported",
+                                            "reason": "fake model"} for i in range(n)],
+                              "summary_supported": True})
+        else:
+            out = "OPEN: all gaps - the fake model does not investigate"
+        return LLMResponse(content=[{"type": "text", "text": out}], stop_reason="end_turn",
+                           model=str(params.get("model") or "fake-model"),
+                           usage=Usage(calls=1))
+
+
+def _all_text(messages: list[dict[str, Any]]) -> str:
+    parts = []
+    for m in messages:
+        content = m.get("content")
+        if isinstance(content, str):
+            parts.append(content)
+        else:
+            parts += [b.get("text", "") for b in content or [] if isinstance(b, dict)]
+    return "\n".join(parts)
+
+
 class ScriptedLLM:
     """Returns canned responses in order (or from a function); records every request. For tests."""
+
+    provider = "scripted"
 
     def __init__(self, responses: Iterable[LLMResponse | dict[str, Any]] | None = None,
                  handler: Callable[[dict[str, Any]], LLMResponse | dict[str, Any]] | None = None,
@@ -236,13 +449,27 @@ def tool_response(calls: list[tuple[str, dict[str, Any]]], model: str = DEFAULT_
                        usage=Usage(input_tokens=100, output_tokens=50, calls=1))
 
 
+def make_llm(config: ModelConfig | None = None) -> LLM:
+    """A live LLM for the configured provider."""
+    config = config or model_config()
+    if config.provider == "gemini":
+        from tracelore.gemini import GeminiLLM
+
+        return GeminiLLM()
+    if config.provider == "anthropic":
+        return AnthropicLLM()
+    return FakeLLM()
+
+
 def default_llm() -> LLM | None:
     """The LLM to use unless told otherwise; None when TRACELORE_LLM=off (evidence-only mode)."""
     if os.environ.get("TRACELORE_LLM", "").lower() in ("off", "none", "0"):
         return None
-    llm: LLM = AnthropicLLM()
+    config = model_config()
+    llm: LLM = make_llm(config)
     fixtures = os.environ.get("TRACELORE_LLM_FIXTURES")
     if fixtures:
         replay_only = os.environ.get("TRACELORE_LLM_REPLAY_ONLY", "") not in ("", "0")
-        llm = RecordReplayLLM(fixtures, None if replay_only else llm)
+        llm = RecordReplayLLM(fixtures, None if replay_only else llm, provider=config.provider,
+                              models=config)
     return llm

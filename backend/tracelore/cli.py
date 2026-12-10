@@ -231,6 +231,12 @@ def ask(
                    use_verifier=not no_verifier)
     github = None if no_github else GitHubClient.from_env()
     llm = None if no_llm else default_llm()
+    if llm is not None:
+        from tracelore.llm import model_config
+
+        config = model_config()
+        if config.warning:
+            console.print(f"[yellow]Warning:[/yellow] {config.warning}")
     try:
         result = investigate(repo, path, start, end, rev=rev, options=opts, llm=llm,
                              github=github,
@@ -321,10 +327,26 @@ def bench_run(
     no_judge: bool = typer.Option(False, "--no-judge", help="Skip the citation-precision judge"),
     ci_only: bool = typer.Option(False, "--ci", help="Only questions marked ci: true"),
     limit: int = typer.Option(0, help="Run at most this many questions (0 = all)"),
+    max_rpm: float = typer.Option(0, "--max-rpm", help="At most this many live model calls "
+                                                      "per minute (free tiers); 0 = no limit"),
+    resume: bool = typer.Option(False, "--resume", help="Continue a stopped run: reuse the "
+                                                        "finished predictions in its checkpoint"),
 ) -> None:
     """Score systems on the labeled benchmark and write a results table (plan section 9)."""
-    from tracelore.evaluation.benchmark import SYSTEMS, load_questions, run_benchmark
-    from tracelore.llm import AnthropicLLM, RecordReplayLLM
+    from tracelore.evaluation.benchmark import (
+        SYSTEMS,
+        BenchmarkStopped,
+        load_questions,
+        run_benchmark,
+    )
+    from tracelore.llm import (
+        LLMError,
+        RateLimitedLLM,
+        RecordReplayLLM,
+        make_llm,
+        model_config,
+        recorded_config,
+    )
 
     chosen = [s.strip() for s in systems.split(",") if s.strip()]
     if bad := [s for s in chosen if s not in SYSTEMS]:
@@ -341,7 +363,27 @@ def bench_run(
         console.print("[red]No labeled questions to run.[/red] Fill in gold.origin_sha first.")
         raise typer.Exit(1)
 
-    llm = RecordReplayLLM(fixtures / "llm", None if replay else AnthropicLLM())
+    try:
+        # A replay uses the provider and models the recordings were made with, so CI needs no
+        # keys; a live run uses the configured ones.
+        models = recorded_config(fixtures / "llm") if replay else model_config()
+    except LLMError as exc:
+        console.print(f"[red]error:[/red] {exc}")
+        raise typer.Exit(1) from exc
+    if models.provider == "fake" and not replay:
+        console.print("[red]error:[/red] no model is configured (set GEMINI_API_KEY or "
+                      "ANTHROPIC_API_KEY); the fake model's placeholders can't be scored.")
+        raise typer.Exit(1)
+    if models.warning and not replay:
+        console.print(f"[yellow]Warning:[/yellow] {models.warning}")
+    live = None
+    if not replay:
+        live = make_llm(models)
+        if max_rpm > 0:
+            live = RateLimitedLLM(live, max_rpm)
+    llm = RecordReplayLLM(fixtures / "llm", live, provider=models.provider, models=models)
+    console.print(f"Models ({models.provider}): answers {models.model}, verifier "
+                  f"{models.verifier_model}, judge {'none' if no_judge else models.judge_model}")
     github = GitHubClient(token=os.environ.get("GITHUB_TOKEN") or None,
                           cache_dir=fixtures / "github", offline=replay)
     clone_dir = Path(os.environ.get("TRACELORE_CLONE_DIR", ".tracelore/clones"))
@@ -354,10 +396,15 @@ def bench_run(
 
     # Only a run over every labeled question replaces the published results.
     full_run = not ci_only and not limit
-    scores, path = run_benchmark(qs, chosen, repo_map=_repo_map(repo_map), clone_dir=clone_dir,
-                                 llm=llm, github=github, judge=None if no_judge else llm,
-                                 out_dir=out, progress=progress,
-                                 publish_dir=results_dir if full_run else None)
+    try:
+        scores, path = run_benchmark(qs, chosen, repo_map=_repo_map(repo_map),
+                                     clone_dir=clone_dir, llm=llm, github=github,
+                                     judge=None if no_judge else llm, out_dir=out,
+                                     progress=progress, models=models, resume=resume,
+                                     publish_dir=results_dir if full_run else None)
+    except BenchmarkStopped as exc:
+        console.print(f"[yellow]Stopped:[/yellow] {exc}")
+        raise typer.Exit(3) from exc
     from tracelore.evaluation.benchmark import results_table
 
     console.print(results_table(scores))

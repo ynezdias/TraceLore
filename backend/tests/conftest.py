@@ -53,3 +53,12 @@ def _metrics_to_tmp(tmp_path, monkeypatch):
     """Keep tests from appending to the developer's real .tracelore/metrics.jsonl."""
     monkeypatch.setenv("TRACELORE_METRICS_FILE", str(tmp_path / "metrics.jsonl"))
     monkeypatch.delenv("TRACELORE_METRICS", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _pin_llm_provider(monkeypatch):
+    """Tests expect the Anthropic model names, whatever keys the developer has set."""
+    monkeypatch.setenv("TRACELORE_LLM_PROVIDER", "anthropic")
+    for var in ("TRACELORE_MODEL", "TRACELORE_VERIFIER_MODEL", "TRACELORE_JUDGE_MODEL",
+                "TRACELORE_GEMINI_TIER", "TRACELORE_LLM", "TRACELORE_LLM_FIXTURES"):
+        monkeypatch.delenv(var, raising=False)
