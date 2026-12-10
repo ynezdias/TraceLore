@@ -90,10 +90,7 @@ def test_follows_rename_that_git_misses_because_file_was_also_edited(make_repo):
     # Rename and reformat in one commit: too different for git's rename detection.
     edited = V1.replace("retries = 3  # S3 times out under load", "retries = 3  # noqa")
     edited = edited.replace('"fast"', "'fast'").replace("def fetch(url)", "def fetch(url: str)")
-    r.commit({"http.py": edited}, "Move to http.py and tidy")
-    (r.root / "client.py").unlink()
-    r._git("add", "-A")
-    r._git("commit", "-q", "--amend", "--no-edit")
+    r.commit({"http.py": edited, "client.py": None}, "Move to http.py and tidy")
     result = find_origin(r.root, "http.py", 2, 3)
     assert result.commit.sha == origin
     assert result.path_at_origin == "client.py"
