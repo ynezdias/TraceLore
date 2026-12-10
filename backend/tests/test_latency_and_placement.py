@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import httpx
 import pytest
-from google.genai import types
+from google.genai import errors, types
 
 from tests.conftest import RepoBuilder
 from tests.test_agent import _documented_repo, json_response, schema_of
@@ -65,6 +65,15 @@ def test_gemini_request_stops_at_its_deadline():
                    messages=[{"role": "user", "content": "hi"}])
     assert len(fake.calls) == 1                                  # a timeout is not retried
     assert fake.calls[0]["config"].http_options.timeout <= 5000   # the HTTP request was capped
+
+    # Google enforces the timeout server-side and answers 504 DEADLINE_EXCEEDED: not retried.
+    deadline = errors.ServerError(504, {"error": {"code": 504, "status": "DEADLINE_EXCEEDED",
+                                                  "message": "Deadline expired"}})
+    llm, fake = gemini(deadline, reply(types.Part(text="never")))
+    with pytest.raises(LLMTimeout, match="DEADLINE_EXCEEDED"):
+        llm.create(model="gemini-3.8-flash", max_tokens=10,
+                   messages=[{"role": "user", "content": "hi"}])
+    assert len(fake.calls) == 1
 
     sleeps: list[float] = []
     retry_in_7s = {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "7s"}
