@@ -9,7 +9,7 @@ gold commit is that change and skipping it is an error.
 
 Three systems answer every case:
   plain      `git blame` (no flags)
-  strong     `git blame -w -M -C -C`, the strongest plain-git baseline
+  strong     `git blame -w -M -C -C` on the whole file, the strongest plain-git baseline
   strong_irf the same plus `--ignore-revs-file .git-blame-ignore-revs` when the repo has one
   tracelore  the Origin Finder (classifier + ignore-revs + move following), no LLM
 
@@ -29,7 +29,6 @@ import os
 import subprocess
 import sys
 import tempfile
-from collections import Counter
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
@@ -513,15 +512,518 @@ CASES: list[Case] = [
 ]
 
 
+# -- held-out cases (written after the v2 classifier fix in ebac955; never used for tuning) ----
+
+PY2 = '''import os
+import sys
+
+MAX_SIZE = 0x100000
+ALLOWED = ["json", "yaml", "toml"]
+VERSION = "1.2.0"
+
+
+class Loader:
+    def __init__(self, root, strict=False):
+        self.root = root
+        self.strict = strict
+
+    def load(self, name):
+        path = os.path.join(self.root, name)
+        if os.path.getsize(path) > MAX_SIZE and not self.strict:
+            raise ValueError("file too large: " + name)
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+
+    def names(self):
+        return sorted(os.listdir(self.root))
+'''
+
+UTIL2 = '''def slugify(title):
+    words = title.lower().split()
+    return "-".join(w for w in words if w.isalnum())
+
+
+def truncate(text, width):
+    if len(text) <= width:
+        return text
+    return text[: width - 3] + "..."
+'''
+
+JS2 = """import { readFile } from 'fs/promises'
+
+const LIMIT = 1000000
+
+export async function loadJson(path) {
+  const text = await readFile(path, 'utf8')
+  if (text.length > LIMIT) throw new Error('too big: ' + path)
+  return JSON.parse(text)
+}
+"""
+
+JS2_PRETTIER = """import { readFile } from "fs/promises";
+
+const LIMIT = 1000000;
+
+export async function loadJson(path) {
+  const text = await readFile(path, "utf8");
+  if (text.length > LIMIT) throw new Error("too big: " + path);
+  return JSON.parse(text);
+}
+"""
+
+TS2 = """export function clamp(value: number, low: number, high: number): number {
+  if (value < low) {
+    return low
+  }
+  return Math.min(value, high)
+}
+
+export const DEFAULTS = {
+  retries: 3,
+  timeoutMs: 5000
+}
+"""
+
+GO2 = """package cache
+
+import "time"
+
+const ttl = 5 * time.Minute
+
+type Entry struct {
+\tKey   string
+\tValue []byte
+\tSaved time.Time
+}
+
+func Expired(e Entry, now time.Time) bool {
+\treturn now.Sub(e.Saved) > ttl
+}
+"""
+
+LONG_LIST = ('ALLOWED = ["json", "yaml", "toml", "ini", "xml", "csv", "properties", "env", '
+             '"conf"]')
+LONG_LIST_SPLIT = ("ALLOWED = [\n" + "".join(
+    f'    "{x}",\n' for x in ["json", "yaml", "toml", "ini", "xml", "csv", "properties", "env",
+                             "conf", "cfg"]) + "]")
+
+
+def _base2(r: SynthRepo, files: dict[str, str] | None = None,
+           message: str = "Add the file loader") -> str:
+    r.commit({"README.md": "# loader\n"}, "Initial commit")
+    return r.commit(files or {"loader.py": PY2, "util.py": UTIL2}, message)
+
+
+def h_ts_semicolons_bot(r: SynthRepo):
+    gold = _base2(r, {"clamp.ts": TS2}, "Add clamp")
+    semis = (TS2.replace("return low\n", "return low;\n")
+             .replace("Math.min(value, high)\n", "Math.min(value, high);\n")
+             .replace("5000\n}\n", "5000\n};\n"))
+    r.commit({"clamp.ts": semis}, "chore: autofix",
+             author="github-actions[bot] <bot@example.com>")
+    return "clamp.ts", "return Math.min(value, high);", gold
+
+
+def h_tsx_trailing_comma(r: SynthRepo):
+    gold = _base2(r, {"limits.tsx": TS2}, "Add limits")
+    r.commit({"limits.tsx": _sub(TS2, "timeoutMs: 5000\n", "timeoutMs: 5000,\n")},
+             "Run prettier --write")
+    return "limits.tsx", "timeoutMs: 5000,", gold
+
+
+def h_black_explode_list(r: SynthRepo):
+    long = _sub(PY2, 'ALLOWED = ["json", "yaml", "toml"]', LONG_LIST[:-1] + ', "cfg"]')
+    gold = _base2(r, {"loader.py": long})
+    r.commit({"loader.py": _sub(long, LONG_LIST[:-1] + ', "cfg"]', LONG_LIST_SPLIT)},
+             "Format with black")
+    return "loader.py", '    "toml",', gold
+
+
+def h_isort(r: SynthRepo):
+    gold = _base2(r, {"loader.py": _sub(PY2, "import os\nimport sys\n", "import sys\nimport os\n")})
+    r.commit({"loader.py": PY2}, "Sort imports with isort")
+    return "loader.py", "import sys", gold
+
+
+def h_gofmt_align(r: SynthRepo):
+    unaligned = _sub(GO2, "\tKey   string\n", "\tKey string\n")
+    gold = _base2(r, {"cache.go": unaligned}, "Add cache entries")
+    r.commit({"cache.go": GO2}, "gofmt")
+    return "cache.go", "Key   string", gold
+
+
+def h_redundant_parens(r: SynthRepo):
+    gold = _base2(r, {"loader.py": _sub(PY2, "return f.read()", "return (f.read())")})
+    r.commit({"loader.py": PY2}, "ruff format")
+    return "loader.py", "return f.read()", gold
+
+
+def h_implicit_concat(r: SynthRepo):
+    gold = _base2(r, {"loader.py": _sub(PY2, '"file too large: "', '"file too " "large: "')})
+    r.commit({"loader.py": PY2}, "Merge split string literal")
+    return "loader.py", "file too large", gold
+
+
+def h_hex_case(r: SynthRepo):
+    gold = _base2(r, {"loader.py": _sub(PY2, "0x100000", "0X100000")})
+    r.commit({"loader.py": PY2}, "ruff format")
+    return "loader.py", "MAX_SIZE = 0x100000", gold
+
+
+def h_crlf(r: SynthRepo):
+    gold = _base2(r, {"loader.py": PY2.replace("\n", "\r\n")})
+    r.commit({"loader.py": PY2}, "Normalize line endings")
+    return "loader.py", "path = os.path.join(self.root, name)", gold
+
+
+def h_tabs_to_spaces(r: SynthRepo):
+    tabs = "\n".join("\t" * ((len(ln) - len(ln.lstrip(" "))) // 4) + ln.lstrip(" ")
+                     for ln in PY2.split("\n"))
+    gold = _base2(r, {"loader.py": tabs})
+    r.commit({"loader.py": PY2}, "Convert tabs to spaces")
+    return "loader.py", "self.strict = strict", gold
+
+
+def h_prettier_quotes_semis(r: SynthRepo):
+    gold = _base2(r, {"load.js": JS2}, "Add loadJson")
+    r.commit({"load.js": JS2_PRETTIER}, "Apply prettier")
+    return "load.js", 'const text = await readFile(path, "utf8");', gold
+
+
+def h_black_split_condition(r: SynthRepo):
+    one = "        if os.path.getsize(path) > MAX_SIZE and not self.strict:\n"
+    long = _sub(PY2, one, '        if os.path.getsize(path) > MAX_SIZE and not self.strict and '
+                          'not name.startswith("_"):\n')
+    gold = _base2(r, {"loader.py": long})
+    split = ("        if (\n            os.path.getsize(path) > MAX_SIZE\n"
+             "            and not self.strict\n            and not name.startswith(\"_\")\n"
+             "        ):\n")
+    r.commit({"loader.py": _sub(PY2, one, split)}, "Format with black")
+    return "loader.py", "and not self.strict", gold
+
+
+def h_stacked_three(r: SynthRepo):
+    gold = _base2(r)
+    quoted = _sub(PY2, '"file too large: "', "'file too large: '")
+    r.commit({"loader.py": quoted}, "Use single quotes")
+    r.mv("loader.py", "config/loader.py", "Move loader into the config package")
+    r.commit({"config/loader.py": _sub(quoted, "+ name)\n", "+ name)  \n")}, "Tidy")
+    return "config/loader.py", "file too large", gold
+
+
+def h_ignore_revs_two(r: SynthRepo):
+    gold = _base2(r)
+    quoted = _sub(PY2, '"file too large: "', "'file too large: '")
+    a = r.commit({"loader.py": quoted}, "Bulk cleanup")
+    split = _sub(quoted, "            raise ValueError('file too large: ' + name)\n",
+                 "            raise ValueError(\n                'file too large: ' + name\n"
+                 "            )\n")
+    b = r.commit({"loader.py": split}, "Bulk cleanup, part 2")
+    r.commit({".git-blame-ignore-revs": f"# bulk cleanup\n{a}\n{b}\n"},
+             "Ignore bulk cleanup commits")
+    return "loader.py", "file too large", gold
+
+
+def h_move_to_package(r: SynthRepo):
+    gold = _base2(r)
+    slug, _, rest = UTIL2.partition("\n\n\n")
+    r.commit({"util.py": rest, "text/__init__.py": "", "text/slug.py": slug + "\n"},
+             "Move slugify into the text package")
+    return "text/slug.py", 'return "-".join(w for w in words if w.isalnum())', gold
+
+
+def h_rename_dir(r: SynthRepo):
+    gold = _base2(r, {"src/app/loader.py": PY2, "src/app/util.py": UTIL2})
+    r.git("mv", "src", "lib")
+    r._commit("Rename src to lib", "Dev One <dev@example.com>")
+    return "lib/app/loader.py", 'with open(path, encoding="utf-8") as f:', gold
+
+
+def h_copy_then_delete(r: SynthRepo):
+    gold = _base2(r)
+    r.commit({"pkg/__init__.py": "", "pkg/loader.py": PY2}, "Copy loader into pkg")
+    r.commit({"loader.py": None}, "Remove the old loader")
+    return "pkg/loader.py", "path = os.path.join(self.root, name)", gold
+
+
+def h_split_constants(r: SynthRepo):
+    gold = _base2(r)
+    consts = 'MAX_SIZE = 0x100000\nALLOWED = ["json", "yaml", "toml"]\nVERSION = "1.2.0"\n'
+    r.commit({"constants.py": consts,
+              "loader.py": _sub(PY2, consts, "from constants import ALLOWED, MAX_SIZE, VERSION\n")},
+             "Split constants out of loader")
+    return "constants.py", 'ALLOWED = ["json", "yaml", "toml"]', gold
+
+
+JS_HELPER = """export function formatBytes(n) {
+  const units = ['B', 'KB', 'MB', 'GB']
+  let i = 0
+  while (n >= 1024 && i < units.length - 1) {
+    n /= 1024
+    i++
+  }
+  const rounded = Math.round(n * 10) / 10
+  return rounded + ' ' + units[i]
+}
+"""
+
+
+def h_move_within_file_js(r: SynthRepo):
+    gold = _base2(r, {"load.js": JS2}, "Add loadJson")
+    r.commit({"load.js": JS2 + "\n" + JS_HELPER}, "Add formatBytes")
+    head, _, fn = JS2.partition("export async function")
+    r.commit({"load.js": head + JS_HELPER + "\nexport async function" + fn}, "Put helpers first")
+    return "load.js", "return JSON.parse(text)", gold
+
+
+EXTRA_METHODS = '''
+
+    def exists(self, name):
+        return os.path.exists(os.path.join(self.root, name))
+
+    def size(self, name):
+        return os.path.getsize(os.path.join(self.root, name))
+
+    def load_all(self):
+        return {name: self.load(name) for name in self.names()}
+
+    def clear_cache(self):
+        self._cache = {}
+
+    def cached(self, name):
+        if name not in self._cache:
+            self._cache[name] = self.load(name)
+        return self._cache[name]
+'''
+
+
+def h_rename_heavy_edit(r: SynthRepo):
+    gold = _base2(r)
+    edited = ('"""Load configuration files from a directory, with a small cache."""\n\n'
+              + _sub(PY2, "        self.strict = strict\n",
+                     "        self.strict = strict\n        self._cache = {}\n")
+              + EXTRA_METHODS)
+    r.mv("loader.py", "file_loader.py", "Rename loader and add caching",
+         edits={"file_loader.py": edited})
+    return "file_loader.py", 'with open(path, encoding="utf-8") as f:', gold
+
+
+def h_wrap_in_try(r: SynthRepo):
+    gold = _base2(r)
+    r.commit({"loader.py": _sub(PY2, "            return f.read()\n",
+                                "            try:\n                return f.read()\n"
+                                "            except UnicodeDecodeError:\n"
+                                "                return None\n")},
+             "Return None for binary files")
+    return "loader.py", "return f.read()", gold
+
+
+def h_wrap_in_with(r: SynthRepo):
+    gold = _base2(r)
+    r.commit({"loader.py": _sub(PY2, "        return sorted(os.listdir(self.root))\n",
+                                "        with self.lock:\n"
+                                "            return sorted(os.listdir(self.root))\n")},
+             "Lock directory listing")
+    return "loader.py", "return sorted(os.listdir(self.root))", gold
+
+
+def h_into_class(r: SynthRepo):
+    fn = '\n\ndef is_allowed(name):\n    return name.rsplit(".", 1)[-1] in ALLOWED\n'
+    gold = _base2(r, {"loader.py": PY2 + fn})
+    method = ('\n    @staticmethod\n    def is_allowed(name):\n'
+              '        return name.rsplit(".", 1)[-1] in ALLOWED\n')
+    r.commit({"loader.py": PY2 + method}, "Make is_allowed a static method")
+    return "loader.py", 'return name.rsplit(".", 1)[-1] in ALLOWED', gold
+
+
+def h_js_wrap_in_if(r: SynthRepo):
+    gold = _base2(r, {"load.js": JS2}, "Add loadJson")
+    r.commit({"load.js": _sub(JS2, "  return JSON.parse(text)\n",
+                              "  if (text) {\n    return JSON.parse(text)\n  }\n  return null\n")},
+             "Handle empty files")
+    return "load.js", "return JSON.parse(text)", gold
+
+
+def hk_js_operator_in_prettier(r: SynthRepo):
+    _base2(r, {"load.js": JS2}, "Add loadJson")
+    gold = r.commit({"load.js": _sub(JS2_PRETTIER, "text.length > LIMIT", "text.length >= LIMIT")},
+                    "Run prettier")
+    return "load.js", "text.length >= LIMIT", gold
+
+
+def hk_return_tuple(r: SynthRepo):
+    _base2(r)
+    gold = r.commit({"loader.py": _sub(PY2, "sorted(os.listdir(self.root))\n",
+                                       "sorted(os.listdir(self.root)),\n")}, "Format code")
+    return "loader.py", "sorted(os.listdir(self.root)),", gold
+
+
+def hk_black_default_arg(r: SynthRepo):
+    _base2(r)
+    gold = r.commit({"loader.py": _sub(PY2, "    def __init__(self, root, strict=False):\n",
+                                       "    def __init__(\n        self,\n        root,\n"
+                                       "        strict=True,\n    ):\n")},
+                    "Format with black")
+    return "loader.py", "strict=True,", gold
+
+
+def hk_ts_value_style(r: SynthRepo):
+    _base2(r, {"clamp.ts": TS2}, "Add clamp")
+    gold = r.commit({"clamp.ts": _sub(TS2, "timeoutMs: 5000", "timeoutMs: 10000")},
+                    "style: tidy defaults")
+    return "clamp.ts", "timeoutMs: 10000", gold
+
+
+def hk_go_constant(r: SynthRepo):
+    _base2(r, {"cache.go": GO2}, "Add cache entries")
+    gold = r.commit({"cache.go": _sub(GO2, "5 * time.Minute", "10 * time.Minute")}, "gofmt")
+    return "cache.go", "const ttl = 10", gold
+
+
+def hk_bot_version_bump(r: SynthRepo):
+    _base2(r)
+    gold = r.commit({"loader.py": _sub(PY2, 'VERSION = "1.2.0"', 'VERSION = "1.3.0"')},
+                    "Bump version to 1.3.0", author="dependabot[bot] <bot@example.com>")
+    return "loader.py", 'VERSION = "1.3.0"', gold
+
+
+def hk_comment_out(r: SynthRepo):
+    _base2(r)
+    gold = r.commit({"loader.py": _sub(
+        PY2,
+        '        if os.path.getsize(path) > MAX_SIZE and not self.strict:\n'
+        '            raise ValueError("file too large: " + name)\n',
+        '        # if os.path.getsize(path) > MAX_SIZE and not self.strict:\n'
+        '        #     raise ValueError("file too large: " + name)\n')}, "Clean up")
+    return "loader.py", "file too large", gold
+
+
+STATS = '''def total(items):
+    count = 0
+    for item in items:
+        if item.ok:
+            log(item)
+            count += 1
+    return count
+
+
+def log(item):
+    print(item)
+'''
+
+
+def hk_dedent_format_msg(r: SynthRepo):
+    _base2(r, {"stats.py": STATS}, "Add total")
+    gold = r.commit({"stats.py": _sub(STATS, "            count += 1\n", "        count += 1\n")},
+                    "Reformat")
+    return "stats.py", "count += 1", gold
+
+
+def hk_negation(r: SynthRepo):
+    _base2(r)
+    gold = r.commit({"loader.py": _sub(PY2, "and not self.strict", "and self.strict")},
+                    "Fix strict check")
+    return "loader.py", "and self.strict", gold
+
+
+def hk_change_then_black(r: SynthRepo):
+    start = _sub(PY2, 'ALLOWED = ["json", "yaml", "toml"]', LONG_LIST)
+    _base2(r, {"loader.py": start})
+    added = _sub(start, LONG_LIST, LONG_LIST[:-1] + ', "cfg"]')
+    gold = r.commit({"loader.py": added}, "Allow .cfg files")
+    r.commit({"loader.py": _sub(added, LONG_LIST[:-1] + ', "cfg"]', LONG_LIST_SPLIT)},
+             "Format with black")
+    return "loader.py", '    "cfg",', gold
+
+
+def _h(id_: str, category: str, description: str, build) -> Case:
+    return Case(id_, category, description, build, split="heldout")
+
+
+CASES += [
+    _h("ts_semicolons_bot", "cosmetic", "github-actions[bot] adds semicolons to TypeScript",
+       h_ts_semicolons_bot),
+    _h("tsx_trailing_comma", "cosmetic",
+       "prettier adds a trailing comma to an object literal in a .tsx file", h_tsx_trailing_comma),
+    _h("black_explode_list", "cosmetic",
+       "black explodes a long list into one item per line", h_black_explode_list),
+    _h("isort", "cosmetic", "isort swaps two imports", h_isort),
+    _h("gofmt_align", "cosmetic", "gofmt aligns struct fields (Go)", h_gofmt_align),
+    _h("redundant_parens", "cosmetic", "ruff format removes redundant parentheses",
+       h_redundant_parens),
+    _h("implicit_concat", "cosmetic", "Two adjacent string literals merged into one",
+       h_implicit_concat),
+    _h("hex_case", "cosmetic", "ruff format lowercases a hex literal (0X -> 0x)", h_hex_case),
+    _h("crlf_to_lf", "cosmetic", "CRLF line endings normalized to LF", h_crlf),
+    _h("tabs_to_spaces", "cosmetic", "Python tabs converted to spaces", h_tabs_to_spaces),
+    _h("prettier_quotes_semis", "cosmetic",
+       "prettier changes quotes and adds semicolons in one commit", h_prettier_quotes_semis),
+    _h("black_split_condition", "cosmetic",
+       "black wraps a long if-condition in parentheses over lines", h_black_split_condition),
+    _h("stacked_three", "cosmetic", "Quotes, then a move into a package, then trailing spaces",
+       h_stacked_three),
+    _h("ignore_revs_two", "cosmetic",
+       "Two cleanup commits (quotes, then a split), both in .git-blame-ignore-revs",
+       h_ignore_revs_two),
+    _h("move_to_package", "move", "Function moved into a new package module",
+       h_move_to_package),
+    _h("rename_dir", "move", "Directory renamed (src -> lib)", h_rename_dir),
+    _h("copy_then_delete", "move", "File copied in one commit, original deleted in the next",
+       h_copy_then_delete),
+    _h("split_constants", "move", "Constants split out into their own module",
+       h_split_constants),
+    _h("move_within_file_js", "move", "JavaScript function moved below a longer helper",
+       h_move_within_file_js),
+    _h("rename_heavy_edit", "move",
+       "File renamed and heavily edited (too different for git's rename detection)",
+       h_rename_heavy_edit),
+    _h("wrap_in_try", "block_change", "Line re-indented into a new try block", h_wrap_in_try),
+    _h("wrap_in_with", "block_change", "Line re-indented into a new with block",
+       h_wrap_in_with),
+    _h("into_class", "block_change",
+       "Module function moved into a class as a static method (re-indented)", h_into_class),
+    _h("js_wrap_in_if", "block_change", "JavaScript line wrapped in a new if block",
+       h_js_wrap_in_if),
+    _h("js_operator_in_prettier", "control",
+       "prettier commit also changes > to >= on the line", hk_js_operator_in_prettier),
+    _h("return_tuple", "control",
+       "Trailing comma makes a return value a tuple, commit titled 'Format code'",
+       hk_return_tuple),
+    _h("black_default_arg", "control",
+       "black-style split of a signature that also flips a default (False -> True)",
+       hk_black_default_arg),
+    _h("ts_value_style", "control", "TypeScript default 5000 -> 10000, commit titled 'style:'",
+       hk_ts_value_style),
+    _h("go_constant", "control", "Go constant 5 -> 10 minutes, commit titled 'gofmt'",
+       hk_go_constant),
+    _h("bot_version_bump", "control", "dependabot[bot] bumps a version string",
+       hk_bot_version_bump),
+    _h("comment_out", "control", "A check commented out, commit titled 'Clean up'",
+       hk_comment_out),
+    _h("dedent_format_msg", "control",
+       "A line dedented out of an if block (counts every item), commit titled 'Reformat'",
+       hk_dedent_format_msg),
+    _h("negation", "control", "'and not self.strict' -> 'and self.strict'", hk_negation),
+    _h("change_then_black", "control",
+       "An item added to a long list, later exploded by black: the addition is the answer",
+       hk_change_then_black),
+]
+
+
 # -- systems -----------------------------------------------------------------------------------
 
 
 def strong_blame_sha(repo: Path, path: str, line: int, ignore_revs_file: bool = False) -> str:
-    args = ["blame", "-w", "-M", "-C", "-C", "--line-porcelain", "-L", f"{line},{line}"]
+    """`git blame -w -M -C -C` over the whole file, then the target line's commit.
+
+    Blaming the whole file, not `-L line,line`: git only detects a moved or copied block of at
+    least 20 (-M) or 40 (-C) alphanumeric characters, so blaming one line hides most moves from
+    it. The v1 results (eval/synthetic/v1/) used `-L` and undercounted this baseline on moves."""
+    args = ["blame", "-w", "-M", "-C", "-C", "--line-porcelain"]
     if ignore_revs_file and (repo / ".git-blame-ignore-revs").exists():
         args += ["--ignore-revs-file", ".git-blame-ignore-revs"]
     out = run_git(repo, [*args, "HEAD", "--", path])
-    return Counter(b.sha for b in parse_line_porcelain(out)).most_common(1)[0][0]
+    return next(b.sha for b in parse_line_porcelain(out) if b.final_line == line)
 
 
 def _find_line(repo: Path, path: str, needle: str) -> int:
@@ -639,7 +1141,8 @@ def results_markdown(results: list[CaseResult], summary: dict[str, Any],
         "Scripted git histories where the gold origin is known by construction (see",
         "`backend/tracelore/evaluation/synthetic.py`). No model, no network; rerun with",
         "`tracelore eval-synthetic`. Controls make a real logic change, so skipping past it",
-        "is an error. Percentages are rounded down.",
+        "is an error. Percentages are rounded down. The `-w -M -C -C` baselines blame the",
+        "whole file and read the target line (v1 used `-L line,line`, which hides moves).",
     ]
     if classifier:
         lines += ["", f"TraceLore classifier: {classifier}."]

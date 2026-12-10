@@ -46,6 +46,13 @@ def test_case_ids_are_unique_and_every_category_is_covered():
     assert {c.split for c in CASES} <= set(SPLITS)
     # The dev split is frozen: the 28 cases the v1 baseline and the v2 fix were measured on.
     assert sum(c.split == "dev" for c in CASES) == 28
+    assert sum(c.split == "heldout" for c in CASES) >= 8
+
+
+def test_strong_baseline_blames_the_whole_file_so_moves_count(tmp_path):
+    # With -L on one line, git's -C needs 40 alphanumeric characters and misses this move.
+    case = [c for c in CASES if c.id == "move_to_other_file"]
+    assert run_all(case, tmp_path)[0].correct["strong"]
 
 
 def test_classifier_from_rev_swaps_the_classifier_and_restores_it(tmp_path):
