@@ -1,7 +1,7 @@
 # Local stack: Postgres, the API and the web app.
 #   docker compose up --build        then open http://localhost:3000
-# Put GITHUB_TOKEN and ANTHROPIC_API_KEY in .env (never commit it). Without an Anthropic key the
-# app still works and shows the evidence without a written answer.
+# Put GITHUB_TOKEN and GEMINI_API_KEY (or ANTHROPIC_API_KEY) in .env (never commit it). Without a
+# key the app runs in evidence-only mode: the evidence, without a written answer.
 services:
   db:
     image: postgres:16

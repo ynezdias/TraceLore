@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+
+# Never read the developer's .env (real keys) into the test process; set before any import
+# of tracelore.cli or tracelore.api.app, which load .env at import time.
+os.environ["TRACELORE_DOTENV"] = "off"
 
 
 class RepoBuilder:

@@ -17,11 +17,14 @@ from rich.panel import Panel
 from rich.table import Table
 
 from tracelore import __version__
+from tracelore.env import load_env
 from tracelore.evaluation.origin_check import load_cases, run_cases
 from tracelore.git_engine import GitError, blame
 from tracelore.git_engine.origin import find_origin
 from tracelore.github import GitHubClient, GitHubError
 from tracelore.pipeline.evidence import TIER_NAMES, gather_evidence
+
+load_env()   # keys and settings from .env (never printed)
 
 app = typer.Typer(help="TraceLore: understand the code, uncover the why.", no_args_is_help=True)
 console = Console()
@@ -231,12 +234,16 @@ def ask(
                    use_verifier=not no_verifier)
     github = None if no_github else GitHubClient.from_env()
     llm = None if no_llm else default_llm()
-    if llm is not None:
-        from tracelore.llm import model_config
+    if not no_llm:
+        from tracelore.llm import llm_disabled, model_config
 
         config = model_config()
-        if config.warning:
-            console.print(f"[yellow]Warning:[/yellow] {config.warning}")
+        if config.warning and not llm_disabled():
+            label = "Warning" if config.enabled else "Note"
+            console.print(f"[yellow]{label}:[/yellow] {config.warning}")
+        if llm is not None:
+            console.print(f"[dim]Model: {config.provider} {config.model} "
+                          f"(verifier {config.verifier_model})[/dim]")
     try:
         result = investigate(repo, path, start, end, rev=rev, options=opts, llm=llm,
                              github=github,
@@ -370,9 +377,10 @@ def bench_run(
     except LLMError as exc:
         console.print(f"[red]error:[/red] {exc}")
         raise typer.Exit(1) from exc
-    if models.provider == "fake" and not replay:
-        console.print("[red]error:[/red] no model is configured (set GEMINI_API_KEY or "
-                      "ANTHROPIC_API_KEY); the fake model's placeholders can't be scored.")
+    if models.provider in ("fake", "none") and not replay:
+        console.print("[red]error:[/red] no model is configured: put GEMINI_API_KEY or "
+                      "ANTHROPIC_API_KEY in .env (the fake model's placeholders and "
+                      "evidence-only answers can't be scored).")
         raise typer.Exit(1)
     if models.warning and not replay:
         console.print(f"[yellow]Warning:[/yellow] {models.warning}")

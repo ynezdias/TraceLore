@@ -34,9 +34,11 @@ select lines ─▶ Origin Finder ─▶ evidence (tiers 1-4) ─▶ gaps? ─�
    direct claim backed by tier 1–2 evidence survives.
 
 Models: **Gemini** (free tier works) or **Claude**, chosen with `TRACELORE_LLM_PROVIDER` or by
-which key is set (`GEMINI_API_KEY` first, then `ANTHROPIC_API_KEY`). With no key, a fake model
-writes clearly labeled placeholders so the pipeline still runs; `TRACELORE_LLM=off` shows the
-origin, timeline and ranked evidence without any written answer.
+which key is set (`GEMINI_API_KEY` first, then `ANTHROPIC_API_KEY`). Keys are read from a
+`.env` file (repo root or any parent of the working directory; never committed). With no key,
+TraceLore runs in evidence-only mode and says so: the origin, timeline and ranked evidence,
+without a written answer (`TRACELORE_LLM=off` does the same on purpose). A fake model that writes
+labeled placeholders runs only with `TRACELORE_LLM_PROVIDER=fake`, for tests.
 
 | Provider | Answers and agent | Verifier | Benchmark judge |
 |---|---|---|---|
@@ -56,9 +58,9 @@ cd backend
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -e ".[dev,server]"
 
-export GEMINI_API_KEY=...  # free key from Google AI Studio; or for Claude: ant auth login
-                           # (then TRACELORE_LLM_PROVIDER=anthropic) or ANTHROPIC_API_KEY
-export GITHUB_TOKEN=...    # optional, raises GitHub rate limits
+cp ../.env.example ../.env  # then fill in GEMINI_API_KEY (free key from Google AI Studio) and,
+                           # optionally, GITHUB_TOKEN. For Claude: ant auth login (then
+                           # TRACELORE_LLM_PROVIDER=anthropic) or ANTHROPIC_API_KEY.
 
 tracelore trace src/flask/app.py:1186 --repo ~/flask --rev 54e05a28   # origin only, no network
 tracelore ask src/flask/app.py:1186-1187 --repo ~/flask --rev 54e05a28   # cited answer
@@ -85,7 +87,7 @@ Or everything (Postgres, API, web) with Docker: `docker compose up --build`.
 | Agent loop | LangGraph state graph with tool, time and token budgets |
 | API | FastAPI, Server-Sent Events, SQLAlchemy (SQLite locally, Postgres in Docker) |
 | Web | Next.js 16, React 19, TypeScript, Tailwind, Shiki |
-| Quality | pytest (87 tests, no network), ruff, ESLint, GitHub Actions |
+| Quality | pytest (91 tests, no network), ruff, ESLint, GitHub Actions |
 
 ## Repository layout
 

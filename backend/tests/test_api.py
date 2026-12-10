@@ -158,3 +158,14 @@ def test_health_reports_provider_and_free_tier_warning(client, monkeypatch):
     assert body["llm"] == "gemini" and body["free_tier"] is True
     assert body["warning"] == FREE_TIER_WARNING
     assert body["models"] == {"answer": "gemini-3.8-flash", "verifier": "gemini-3.5-flash-lite"}
+
+
+def test_health_explains_evidence_only_mode_when_no_key_is_set(client, monkeypatch):
+    from tracelore.llm import NO_PROVIDER_NOTICE, default_llm
+
+    monkeypatch.delenv("TRACELORE_LLM_PROVIDER")
+    for var in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+        monkeypatch.delenv(var, raising=False)
+    api.app.state.llm_factory = default_llm
+    body = client.get("/api/health").json()
+    assert body["llm"] == "off" and body["warning"] == NO_PROVIDER_NOTICE

@@ -2,9 +2,10 @@
 
 Requests use the Messages API shape (`messages`, `tools`, `output_config`, ...) everywhere.
 `AnthropicLLM` sends them to Claude; `GeminiLLM` (tracelore.gemini) translates them for Gemini;
-`FakeLLM` answers with labeled placeholders when no key is set. `RecordReplayLLM` records
-responses to disk keyed by provider and exact request, then replays them, which makes evaluation
-runs repeatable and free. `ScriptedLLM` returns canned responses for tests.
+`FakeLLM` answers with labeled placeholders (only with TRACELORE_LLM_PROVIDER=fake, for tests).
+`RecordReplayLLM` records responses to disk keyed by provider and exact request, then replays
+them, which makes evaluation runs repeatable and free. `ScriptedLLM` returns canned responses
+for tests.
 
 Responses are normalized to plain dicts (`LLMResponse.content`), so assistant turns can be sent
 back unchanged, thinking blocks and Gemini thought signatures included, as multi-turn tool use
@@ -12,7 +13,8 @@ requires.
 
 Which provider and models (all overridable from the environment):
   TRACELORE_LLM_PROVIDER   gemini | anthropic | fake. Default: gemini if GEMINI_API_KEY is set,
-                           else anthropic if ANTHROPIC_API_KEY is set, else fake (with a warning)
+                           else anthropic if ANTHROPIC_API_KEY is set, else evidence-only mode
+                           (with a notice). The fake model runs only when named here.
   TRACELORE_MODEL          answers and the agent
   TRACELORE_VERIFIER_MODEL the fact-checking pass
   TRACELORE_JUDGE_MODEL    the benchmark's citation-precision judge
@@ -46,8 +48,12 @@ DEFAULT_MODELS = {
     "anthropic": (DEFAULT_MODEL, DEFAULT_VERIFIER_MODEL, DEFAULT_MODEL),
     "gemini": ("gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash"),
     "fake": ("fake-model", "fake-model", "fake-judge"),
+    "none": ("", "", ""),
 }
 FREE_TIER_WARNING = "Free-tier prompts may be used by Google; use public repos only."
+NO_PROVIDER_NOTICE = ("No GEMINI_API_KEY or ANTHROPIC_API_KEY is set, so TraceLore runs in "
+                      "evidence-only mode: cited evidence, no written answer. Put a key in .env "
+                      "(or, after `ant auth login`, set TRACELORE_LLM_PROVIDER=anthropic).")
 
 # Paid-tier USD per million tokens: (in effect from, input, output, cache read). The latest
 # entry whose date has passed applies. Anthropic cache writes cost 1.25x input. A model missing
@@ -83,6 +89,11 @@ class ModelConfig:
     free_tier: bool = False
     warning: str = ""
 
+    @property
+    def enabled(self) -> bool:
+        """False in evidence-only mode (no provider configured)."""
+        return self.provider != "none"
+
     def as_versions(self) -> dict[str, Any]:
         return {"provider": self.provider, "model": self.model,
                 "verifier_model": self.verifier_model, "judge_model": self.judge_model,
@@ -90,7 +101,12 @@ class ModelConfig:
 
 
 def model_config(provider: str | None = None) -> ModelConfig:
-    """Provider and model names from the environment (read on every call)."""
+    """Provider and model names from the environment (read on every call).
+
+    TRACELORE_LLM_PROVIDER picks gemini, anthropic or fake. Unset, the provider follows the
+    keys: Gemini, then Anthropic; with neither, it is "none" (evidence-only mode, with a
+    notice). The fake model only runs when asked for by name.
+    """
     env = os.environ
     warning = ""
     provider = (provider or env.get("TRACELORE_LLM_PROVIDER", "")).strip().lower()
@@ -100,13 +116,13 @@ def model_config(provider: str | None = None) -> ModelConfig:
         elif env.get("ANTHROPIC_API_KEY") or env.get("ANTHROPIC_AUTH_TOKEN"):
             provider = "anthropic"
         else:
-            provider = "fake"
-            warning = ("No GEMINI_API_KEY or ANTHROPIC_API_KEY is set, so the fake model "
-                       "writes placeholder answers. (Signed in with `ant auth login`? Set "
-                       "TRACELORE_LLM_PROVIDER=anthropic.)")
-    if provider not in PROVIDERS:
+            provider, warning = "none", NO_PROVIDER_NOTICE
+    if provider not in DEFAULT_MODELS:
         raise LLMError(f"TRACELORE_LLM_PROVIDER must be one of {', '.join(PROVIDERS)}, "
                        f"not {provider!r}")
+    if provider == "none":
+        return ModelConfig(provider="none", model="", verifier_model="", judge_model="",
+                           warning=warning)
     answer, verifier, judge_model = DEFAULT_MODELS[provider]
     free = provider == "gemini" and env.get("TRACELORE_GEMINI_TIER", "free").lower() != "paid"
     if free:
@@ -364,14 +380,17 @@ class RateLimitedLLM:
 
 
 class FakeLLM:
-    """Labeled placeholder answers, so the whole pipeline runs without any API key.
+    """Labeled placeholder answers, so the whole pipeline runs without any API key (tests, demos).
+
+    Only used when TRACELORE_LLM_PROVIDER=fake; with no key and no provider the app runs in
+    evidence-only mode instead.
 
     It never claims to explain anything: the summary and the single claim say they are
     placeholders, and the benchmark refuses to score it.
     """
 
     provider = "fake"
-    NOTE = "Generated by the fake model: no API key is configured, so this is not an explanation."
+    NOTE = "Generated by the fake model (TRACELORE_LLM_PROVIDER=fake): this is not an explanation."
 
     def create(self, **params: Any) -> LLMResponse:
         props = ((((params.get("output_config") or {}).get("format") or {}).get("schema") or {})
@@ -461,11 +480,18 @@ def make_llm(config: ModelConfig | None = None) -> LLM:
     return FakeLLM()
 
 
+def llm_disabled() -> bool:
+    """TRACELORE_LLM=off: evidence-only mode by choice."""
+    return os.environ.get("TRACELORE_LLM", "").lower() in ("off", "none", "0")
+
+
 def default_llm() -> LLM | None:
-    """The LLM to use unless told otherwise; None when TRACELORE_LLM=off (evidence-only mode)."""
-    if os.environ.get("TRACELORE_LLM", "").lower() in ("off", "none", "0"):
+    """The LLM to use; None means evidence-only mode (TRACELORE_LLM=off, or no provider)."""
+    if llm_disabled():
         return None
     config = model_config()
+    if not config.enabled:
+        return None
     llm: LLM = make_llm(config)
     fixtures = os.environ.get("TRACELORE_LLM_FIXTURES")
     if fixtures:

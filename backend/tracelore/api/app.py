@@ -50,6 +50,7 @@ from tracelore.api.repos import (
     read_file,
     resolve,
 )
+from tracelore.env import load_env
 from tracelore.git_engine.git import GitError
 from tracelore.github.client import GitHubClient
 from tracelore.investigation import (
@@ -60,8 +61,10 @@ from tracelore.investigation import (
     investigate,
     read_selection,
 )
-from tracelore.llm import LLMError, default_llm, model_config
+from tracelore.llm import LLMError, default_llm, llm_disabled, model_config
 from tracelore.metrics import log_metrics, metrics_record
+
+load_env()   # keys and settings from .env (never printed), before app.state reads the environment
 
 log = logging.getLogger("tracelore")
 
@@ -70,10 +73,14 @@ log = logging.getLogger("tracelore")
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     # Said once at startup, in the server log; /api/health carries it for the web page.
     try:
-        warning = model_config().warning
+        config = model_config()
+        warning = config.warning
+        if config.enabled and not llm_disabled():
+            log.info("LLM provider %s: answers %s, verifier %s", config.provider, config.model,
+                     config.verifier_model)
     except LLMError as exc:
         warning = str(exc)
-    if warning and os.environ.get("TRACELORE_LLM", "").lower() not in ("off", "none", "0"):
+    if warning and not llm_disabled():
         log.warning(warning)
     yield
 
@@ -131,6 +138,8 @@ def health() -> dict[str, Any]:
         config = model_config()
         body.update(models={"answer": config.model, "verifier": config.verifier_model},
                     free_tier=config.free_tier, warning=config.warning)
+    elif not llm_disabled() and (notice := model_config().warning):
+        body["warning"] = notice                      # why it is evidence-only (no key set)
     return body
 
 

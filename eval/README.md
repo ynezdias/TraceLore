@@ -63,7 +63,7 @@ tracelore bench run --systems b0,b1,full,no_classifier,no_review_comments,no_ver
 
 The run prints which provider and models it uses: answers, verifier and a **different** judge
 model for citation precision (both are recorded in `results.md` and `results.json`). It refuses
-to score the fake model.
+to score the fake model or evidence-only mode (no key).
 
 **Free tier.** `--max-rpm` spaces live model calls; check your project's per-minute and per-day
 limits in AI Studio (https://aistudio.google.com/rate-limit) and stay under them. A 429 is

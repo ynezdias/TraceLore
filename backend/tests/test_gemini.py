@@ -6,6 +6,7 @@ No network: a fake google-genai client returns SDK response objects.
 from __future__ import annotations
 
 import json
+import os
 from datetime import date
 
 import pytest
@@ -33,6 +34,7 @@ from tracelore.llm import (
     RecordReplayLLM,
     ScriptedLLM,
     Usage,
+    default_llm,
     estimate_cost,
     model_config,
     recorded_config,
@@ -86,8 +88,12 @@ def test_provider_is_picked_from_keys_and_models_from_env(monkeypatch):
     for var in ("TRACELORE_LLM_PROVIDER", "GEMINI_API_KEY", "GOOGLE_API_KEY",
                 "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
         monkeypatch.delenv(var, raising=False)
-    fake = model_config()
-    assert fake.provider == "fake" and "placeholder" in fake.warning
+    none = model_config()                                 # no key: evidence-only, with a notice
+    assert none.provider == "none" and not none.enabled and "evidence-only" in none.warning
+    assert default_llm() is None
+    monkeypatch.setenv("TRACELORE_LLM_PROVIDER", "fake")   # the fake model only when named
+    assert model_config().provider == "fake" and isinstance(default_llm(), FakeLLM)
+    monkeypatch.delenv("TRACELORE_LLM_PROVIDER")
 
     monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
     assert model_config().provider == "anthropic" and not model_config().warning
@@ -296,8 +302,11 @@ def test_metrics_mark_the_free_tier_and_unpriced_models(make_repo, tmp_path, mon
     assert rec["cost_usd"] is None              # one model had no price: unknown, not zero
 
 
-def test_bench_refuses_to_score_the_fake_model(tmp_path, monkeypatch):
-    monkeypatch.setenv("TRACELORE_LLM_PROVIDER", "fake")
+@pytest.mark.parametrize("provider", ["fake", ""])
+def test_bench_refuses_to_score_the_fake_model_or_no_model(tmp_path, monkeypatch, provider):
+    monkeypatch.setenv("TRACELORE_LLM_PROVIDER", provider)
+    for var in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+        monkeypatch.delenv(var, raising=False)
     (tmp_path / "q001.yaml").write_text(LABELED.format(sha="abc123"), encoding="utf-8")
     res = CliRunner().invoke(cli.app, ["bench", "run", str(tmp_path), "--fixtures",
                                        str(tmp_path / "fx"), "--out", str(tmp_path / "out")])
@@ -359,3 +368,37 @@ def test_model_failure_counts_as_an_error_in_the_benchmark(make_repo, tmp_path):
                               clone_dir=tmp_path / "c", llm=ScriptedLLM(handler=down), github=gh,
                               judge=None, out_dir=tmp_path / "out")
     assert scores["full"]["errors"] == 1 and scores["full"]["origin_accuracy"] is None
+
+
+# -- .env loading ------------------------------------------------------------------------------
+
+
+def test_env_file_is_loaded_without_overriding_the_environment(tmp_path, monkeypatch):
+    from tracelore import env
+
+    (tmp_path / ".env").write_text("TRACELORE_TEST_A=from-file\nTRACELORE_TEST_B=from-file\n",
+                                   encoding="utf-8")
+    (tmp_path / "sub").mkdir()
+    monkeypatch.chdir(tmp_path / "sub")                   # found in a parent directory
+    monkeypatch.setattr(env, "REPO_ROOT_ENV", tmp_path / "missing.env")
+    monkeypatch.setenv("TRACELORE_TEST_B", "from-shell")
+    monkeypatch.delenv("TRACELORE_TEST_A", raising=False)
+
+    assert env.load_env() == []                           # the test suite turns it off
+    assert "TRACELORE_TEST_A" not in os.environ
+    monkeypatch.setenv("TRACELORE_DOTENV", "on")
+    assert env.load_env() == [(tmp_path / ".env").resolve()]
+    assert os.environ["TRACELORE_TEST_A"] == "from-file"
+    assert os.environ["TRACELORE_TEST_B"] == "from-shell"   # the shell wins
+    monkeypatch.delenv("TRACELORE_TEST_A")
+
+
+def test_ask_without_a_key_is_evidence_only_with_a_notice(make_repo, tmp_path, monkeypatch):
+    r, sha, gh = _documented_repo(make_repo, tmp_path)
+    monkeypatch.delenv("TRACELORE_LLM_PROVIDER")
+    for var in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+        monkeypatch.delenv(var, raising=False)
+    res = CliRunner().invoke(cli.app, ["ask", "client.py:2", "--repo", str(r.root),
+                                       "--no-github"])
+    assert res.exit_code == 0, res.output
+    assert "evidence-only mode" in res.output and "Fake model" not in res.output
