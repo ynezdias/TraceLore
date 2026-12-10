@@ -2,8 +2,10 @@
 
 assess_gaps() is plain rules, so phase 2 only runs when there is something specific to look for.
 run_agent() is a small LangGraph graph (agent -> tools -> agent ...) that stops at whichever
-budget runs out first: tool calls, wall-clock time or tokens. When the tool budget runs out it gets
-one last turn, with tools switched off, to report which gaps are still open.
+budget runs out first: tool calls, wall-clock time or tokens. The time budget is enforced, not just
+checked afterwards: each model call gets the time that is left as its deadline and is abandoned
+when it passes. When the tool budget runs out it gets one last turn, with tools switched off, to
+report which gaps are still open.
 """
 
 from __future__ import annotations
@@ -20,12 +22,13 @@ from tracelore.agent.prompts import AGENT_SYSTEM
 from tracelore.agent.tools import TOOLS, ToolBox
 from tracelore.git_engine.git import GitError, run_git
 from tracelore.git_engine.origin import Origin
-from tracelore.llm import LLM, LLMError, Usage
+from tracelore.llm import LLM, LLMError, LLMTimeout, Usage
 from tracelore.pipeline.evidence import EvidenceReport
 
 _ISSUE_NUM = re.compile(r"(?<![\w/#])#(\d+)\b")
 _SHA_REF = re.compile(r"\b(?:commit|revert(?:s|ed)?|see|in|from)\s+([0-9a-f]{7,40})\b", re.I)
 MAX_REFERENCE_GAPS = 3
+MIN_CALL_SECONDS = 3.0    # less time left than this: don't start another model call
 
 Emit = Callable[[str, dict[str, Any]], None]
 
@@ -134,13 +137,17 @@ def run_agent(
     first = (f"{context}\n\n<gaps>\n{gap_list}\n</gaps>\n\nYou may make at most "
              f"{budget.max_tool_calls} tool calls in total. Close the gaps.")
 
+    def time_left() -> float:
+        return budget.max_seconds - (time.monotonic() - started)
+
     def over_time() -> bool:
-        return time.monotonic() - started >= budget.max_seconds
+        return time_left() <= 0
 
     def call(messages: list[dict[str, Any]], tools_off: bool = False) -> Any:
         params: dict[str, Any] = dict(
             model=model, max_tokens=8000, system=AGENT_SYSTEM, tools=TOOLS, messages=messages,
-            output_config={"effort": effort}, cache_control={"type": "ephemeral"})
+            output_config={"effort": effort}, cache_control={"type": "ephemeral"},
+            timeout_s=round(time_left(), 1))
         if tools_off:
             params["tool_choice"] = {"type": "none"}
         resp = llm.create(**params)
@@ -149,12 +156,14 @@ def run_agent(
         return resp
 
     def agent_node(state: _State) -> dict[str, Any]:
-        if over_time():
+        if time_left() < MIN_CALL_SECONDS:
             return {"stop": "time_budget"}
         if run.usage.total_tokens >= budget.max_tokens:
             return {"stop": "token_budget"}
         try:
             resp = call(state["messages"])
+        except LLMTimeout:
+            return {"stop": "time_budget"}      # the call was cut off at the deadline
         except LLMError as exc:
             return {"stop": f"error: {exc}"}
         messages = state["messages"] + [{"role": "assistant", "content": resp.content}]
@@ -204,7 +213,7 @@ def run_agent(
     run.stop = final["stop"]
     messages = final["messages"]
 
-    if run.stop == "tool_budget" and not over_time():
+    if run.stop == "tool_budget" and time_left() >= MIN_CALL_SECONDS:
         # One closing turn without tools, so the answer can say which gaps are still open.
         last = messages[-1]
         messages = messages[:-1] + [{"role": "user", "content": [*last["content"], {

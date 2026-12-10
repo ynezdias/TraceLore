@@ -192,6 +192,8 @@ def test_benchmark_publishes_stable_results_only_when_asked(make_repo, tmp_path)
     assert f"`results/{path.name}`" in md and "**Quality**" in md
     assert data["run_file"] == f"results/{path.name}" and data["categories"] == {"documented": 1}
     assert data["scores"]["full"]["questions_timed"] == 1
+    # Thinking level is a recorded setting (Gemini 3 always thinks): in results.json and .md.
+    assert data["versions"]["thinking"]["judge"] == "high" and "thinking agent medium" in md
     assert scores["b0"]["stage_p50_ms"]["synthesize"] is not None
     assert scores["b0"]["github_requests_per_question"] == 0
 

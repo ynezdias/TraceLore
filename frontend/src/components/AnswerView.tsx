@@ -133,6 +133,11 @@ export default function AnswerView({
         <div className="rounded border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
           Evidence only: no model wrote an answer, so here is what the history contains.
         </div>
+      ) : answer.headline?.startsWith("Origin undocumented") ? (
+        <div className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <strong>{answer.headline}.</strong> The commit that introduced this code records no
+          reason; the later change that moved it into its current block does.
+        </div>
       ) : answer.abstained ? (
         <div className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
           <strong>No documented reason found.</strong> TraceLore found where this code came from,

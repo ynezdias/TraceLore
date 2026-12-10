@@ -62,7 +62,14 @@ tracelore bench run --systems b0,b1,full,no_classifier,no_review_comments,no_ver
 ```
 
 The run prints which provider and models it uses: answers, verifier and a **different** judge
-model for citation precision (both are recorded in `results.md` and `results.json`). It refuses
+model for citation precision (both are recorded in `results.md` and `results.json`).
+
+**Thinking level is part of the configuration.** Gemini 3 models always think, so a run is only
+comparable to another at the same per-role levels (`TRACELORE_THINKING_AGENT`, `_SYNTHESIS`,
+`_VERIFIER`, `_JUDGE`; see the main README). The levels are written to `results.json` (under
+`versions.thinking`), shown in `results.md`, stored in `llm/<provider>/models.json` with the
+recordings, and part of the `--resume` fingerprint, so a changed level starts a fresh run.
+`metrics.jsonl` logs thinking tokens separately from the rest of the output. It refuses
 to score the fake model or evidence-only mode (no key).
 
 **Free tier.** `--max-rpm` spaces live model calls; check your project's per-minute and per-day

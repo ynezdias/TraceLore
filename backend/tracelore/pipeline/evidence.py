@@ -2,7 +2,8 @@
 
 Tiers (lower is stronger):
   1  direct on the lines   - origin commit + its diff, review comments anchored to these lines
-  2  direct on the change  - the origin PR, issues it closes or mentions
+  2  direct on the change  - the origin PR, issues it closes or mentions; the PR behind a block
+                             change, and issues it closes (checked against the close date)
   3  contextual            - PR conversation, later and earlier commits on the lines
   4  inferred              - reserved for weaker matches (text search, time proximity)
 """
@@ -18,6 +19,7 @@ from tracelore.git_engine.git import run_git
 from tracelore.git_engine.origin import Origin
 from tracelore.github.client import GitHubClient
 from tracelore.github.linking import (
+    IssueRef,
     PullRequest,
     find_pull_request,
     issue_refs,
@@ -134,9 +136,11 @@ def gather_evidence(
                                author=(c.get("user") or {}).get("login", ""),
                                date=(c.get("created_at") or "")[:10]))
 
+    restructure_prs: list[PullRequest] = []
     for s in origin.structural:
         spr = find_pull_request(client, slug, s.commit.sha, s.commit.subject)
         if spr and (not pr or spr.number != pr.number):
+            restructure_prs.append(spr)
             ev.append(Evidence(id=f"pr:{spr.number}", kind="pull_request", tier=2,
                                relation="restructured_in", title=spr.title,
                                excerpt=_clip(spr.body), url=spr.url, author=spr.author,
@@ -151,12 +155,20 @@ def gather_evidence(
             report.notes.append("No pull request found for the origin commit; "
                                 "the commit message is the only discussion on record")
 
-    exclude = {pr.number} if pr else set()
-    refs = issue_refs(message, "commit", exclude)
+    exclude = ({pr.number} if pr else set()) | {p.number for p in restructure_prs}
+    origin_when = (pr.merged_at if pr else None) or origin.commit.date
+    # (reference, the PR it came from when that is a block-change PR, when that change merged)
+    refs: list[tuple[IssueRef, PullRequest | None, str | None]] = [
+        (r, None, origin_when) for r in issue_refs(message, "commit", exclude)]
     if pr:
-        refs += issue_refs(pr.body, "pr", exclude)
+        refs += [(r, None, origin_when) for r in issue_refs(pr.body, "pr", exclude)]
+    for spr in restructure_prs:
+        when = spr.merged_at or next((s.commit.date for s in origin.structural), None)
+        refs += [(r, spr, when) for r in issue_refs(spr.body, "pr", exclude)]
     seen: set[int] = set()
-    for ref in sorted(refs, key=lambda r: r.relation != "closes"):
+    # The origin's own references first, then the block-change PRs'; closing ones first.
+    for ref, spr, when in sorted(refs, key=lambda x: (x[1] is not None,
+                                                      x[0].relation != "closes")):
         if ref.number in seen or len(seen) >= MAX_ISSUES:
             continue
         seen.add(ref.number)
@@ -164,13 +176,19 @@ def gather_evidence(
         if not data:
             continue
         kind = "pull_request" if "pull_request" in data else "issue"
-        tier, relation = 2, ref.relation
-        when = (pr.merged_at if pr else None) or origin.commit.date
-        if relation == "closes" and not _closed_near(data.get("closed_at"), when):
-            # e.g. "closes #3193" written for another repo: keep it, but don't trust it.
-            tier, relation = 3, "claims_to_close"
-            report.notes.append(f"#{ref.number} is referenced as closed, but it didn't close "
-                                f"when this change merged; treated as weak evidence")
+        closed_then = _closed_near(data.get("closed_at"), when)
+        if spr is not None:
+            # Explains the current placement, not the origin: tier 2 only when the block-change
+            # PR closes it and it really closed when that PR merged.
+            relation = "mentioned_in_restructure_pr"
+            tier = 2 if ref.relation == "closes" and closed_then else 3
+        else:
+            tier, relation = 2, ref.relation
+            if relation == "closes" and not closed_then:
+                # e.g. "closes #3193" written for another repo: keep it, but don't trust it.
+                tier, relation = 3, "claims_to_close"
+                report.notes.append(f"#{ref.number} is referenced as closed, but it didn't "
+                                    f"close when this change merged; treated as weak evidence")
         ev.append(Evidence(id=f"{'pr' if kind == 'pull_request' else 'issue'}:{ref.number}",
                            kind=kind, tier=tier, relation=relation,
                            title=data.get("title") or "", excerpt=_clip(data.get("body")),

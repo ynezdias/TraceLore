@@ -54,12 +54,15 @@ def metrics_record(result: Result, *, source: str, repo: str | None = None) -> d
         "cache_hits": m.get("cache_hits", 0),
         "used_agent_loop": m.get("used_agent_loop", False),
         "agent_tool_calls": m.get("agent_tool_calls", 0),
+        "agent_stop": m.get("agent_stop", ""),
         "claims_drafted": m.get("claims_drafted", 0),
         "claims_removed": m.get("claims_removed", {"citation_check": 0, "fact_check": 0}),
         "claims_final": len(a.claims),
         "evidence_items": len(result.evidence),
         "model_calls": u.calls,
+        # output includes thinking; thinking is the part the provider reports separately.
         "tokens": {"input": u.input_tokens, "output": u.output_tokens,
+                   "thinking": u.thinking_tokens,
                    "cache_read": u.cache_read_input_tokens,
                    "cache_write": u.cache_creation_input_tokens},
         # Paid-tier price estimate even on a free tier (empty when a model has no price entry);

@@ -256,10 +256,10 @@ def ask(
     a = result.answer
     by_id = {e.id: e for e in result.evidence}
     if a.mode == "evidence_only":
-        border, title = "blue", "Evidence only"
+        border, title = "blue", a.headline or "Evidence only"
     else:
         border = "yellow" if a.abstained else "green"
-        title = "No documented rationale" if a.abstained else "Answer"
+        title = a.headline or ("No documented rationale" if a.abstained else "Answer")
     console.print(Panel(a.summary, title=f"{title}: {path}:{start}-{end}", border_style=border))
     if a.claims:
         table = Table(title="Claims", title_justify="left")

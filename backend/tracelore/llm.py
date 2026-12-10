@@ -19,6 +19,12 @@ Which provider and models (all overridable from the environment):
   TRACELORE_VERIFIER_MODEL the fact-checking pass
   TRACELORE_JUDGE_MODEL    the benchmark's citation-precision judge
   TRACELORE_GEMINI_TIER    free (default) | paid
+  TRACELORE_THINKING_AGENT, _SYNTHESIS, _VERIFIER, _JUDGE
+                           thinking level per role. Gemini: minimal | low | medium | high
+                           (defaults low, low, minimal, medium; Gemini 3 always thinks, so this
+                           is a recorded setting). Claude: low | medium | high | xhigh | max.
+  TRACELORE_LLM_TIMEOUT_S  per-request timeout in seconds (default 60); callers with a budget
+                           (the agent step) pass a tighter `timeout_s` with the request
 """
 
 from __future__ import annotations
@@ -50,6 +56,21 @@ DEFAULT_MODELS = {
     "fake": ("fake-model", "fake-model", "fake-judge"),
     "none": ("", "", ""),
 }
+ROLES = ("agent", "synthesis", "verifier", "judge")
+# Per-role thinking level, sent as output_config.effort (Gemini: thinking_level).
+THINKING_DEFAULTS = {
+    "gemini": {"agent": "low", "synthesis": "low", "verifier": "minimal", "judge": "medium"},
+    "anthropic": {"agent": "medium", "synthesis": "high", "verifier": "medium", "judge": "high"},
+    "fake": {"agent": "low", "synthesis": "low", "verifier": "low", "judge": "low"},
+    "none": {},
+}
+THINKING_LEVELS = {
+    "gemini": ("minimal", "low", "medium", "high"),
+    "anthropic": ("low", "medium", "high", "xhigh", "max"),
+    "fake": ("minimal", "low", "medium", "high", "xhigh", "max"),
+    "none": (),
+}
+DEFAULT_TIMEOUT_S = 60.0
 FREE_TIER_WARNING = "Free-tier prompts may be used by Google; use public repos only."
 NO_PROVIDER_NOTICE = ("No GEMINI_API_KEY or ANTHROPIC_API_KEY is set, so TraceLore runs in "
                       "evidence-only mode: cited evidence, no written answer. Put a key in .env "
@@ -88,6 +109,7 @@ class ModelConfig:
     judge_model: str
     free_tier: bool = False
     warning: str = ""
+    thinking: dict[str, str] = field(default_factory=dict)   # role -> level (see ROLES)
 
     @property
     def enabled(self) -> bool:
@@ -97,7 +119,7 @@ class ModelConfig:
     def as_versions(self) -> dict[str, Any]:
         return {"provider": self.provider, "model": self.model,
                 "verifier_model": self.verifier_model, "judge_model": self.judge_model,
-                "free_tier": self.free_tier}
+                "free_tier": self.free_tier, "thinking": dict(self.thinking)}
 
 
 def model_config(provider: str | None = None) -> ModelConfig:
@@ -124,6 +146,7 @@ def model_config(provider: str | None = None) -> ModelConfig:
         return ModelConfig(provider="none", model="", verifier_model="", judge_model="",
                            warning=warning)
     answer, verifier, judge_model = DEFAULT_MODELS[provider]
+    thinking = thinking_levels(provider)
     free = provider == "gemini" and env.get("TRACELORE_GEMINI_TIER", "free").lower() != "paid"
     if free:
         warning = FREE_TIER_WARNING
@@ -131,7 +154,29 @@ def model_config(provider: str | None = None) -> ModelConfig:
                        model=env.get("TRACELORE_MODEL") or answer,
                        verifier_model=env.get("TRACELORE_VERIFIER_MODEL") or verifier,
                        judge_model=env.get("TRACELORE_JUDGE_MODEL") or judge_model,
-                       free_tier=free, warning=warning)
+                       free_tier=free, warning=warning, thinking=thinking)
+
+
+def thinking_levels(provider: str) -> dict[str, str]:
+    """Per-role thinking levels: TRACELORE_THINKING_<ROLE>, else the provider's defaults."""
+    levels = dict(THINKING_DEFAULTS[provider])
+    for role in ROLES:
+        value = os.environ.get(f"TRACELORE_THINKING_{role.upper()}", "").strip().lower()
+        if not value:
+            continue
+        if value not in THINKING_LEVELS[provider]:
+            raise LLMError(f"TRACELORE_THINKING_{role.upper()} must be one of "
+                           f"{', '.join(THINKING_LEVELS[provider])} for {provider}, not {value!r}")
+        levels[role] = value
+    return levels
+
+
+def request_timeout_s() -> float:
+    """TRACELORE_LLM_TIMEOUT_S: how long one model request may take."""
+    try:
+        return max(1.0, float(os.environ.get("TRACELORE_LLM_TIMEOUT_S") or DEFAULT_TIMEOUT_S))
+    except ValueError:
+        return DEFAULT_TIMEOUT_S
 
 
 class LLMError(RuntimeError):
@@ -142,12 +187,17 @@ class LLMRefusal(LLMError):
     """The model (and any fallback) declined the request."""
 
 
+class LLMTimeout(LLMError):
+    """The request ran past its timeout (or the caller's time budget) and was abandoned."""
+
+
 @dataclass
 class Usage:
     input_tokens: int = 0
     output_tokens: int = 0
     cache_read_input_tokens: int = 0
     cache_creation_input_tokens: int = 0
+    thinking_tokens: int = 0    # part of output_tokens, when the provider reports it separately
     calls: int = 0
     cost_usd: float = 0.0
     unpriced_calls: int = 0     # calls to a model with no price entry: cost unknown, not zero
@@ -162,6 +212,7 @@ class Usage:
         self.output_tokens += other.output_tokens
         self.cache_read_input_tokens += other.cache_read_input_tokens
         self.cache_creation_input_tokens += other.cache_creation_input_tokens
+        self.thinking_tokens += other.thinking_tokens
         self.calls += other.calls
         self.cost_usd += other.cost_usd
         self.unpriced_calls += other.unpriced_calls
@@ -262,12 +313,16 @@ class AnthropicLLM:
 
     def create(self, **params: Any) -> LLMResponse:
         a = self._anthropic
+        budget = params.pop("timeout_s", None)
+        timeout = max(1.0, min(request_timeout_s(), budget or float("inf")))
         try:
+            # With a caller's budget, no SDK retries: a retry would run past the budget.
+            client = self.client if budget is None else self.client.with_options(max_retries=0)
             if self.fallbacks and params.get("model") in FALLBACK_MODELS:
-                message = self.client.beta.messages.create(
-                    betas=[FALLBACK_BETA], fallbacks="default", **params)
+                message = client.beta.messages.create(
+                    betas=[FALLBACK_BETA], fallbacks="default", timeout=timeout, **params)
             else:
-                message = self.client.messages.create(**params)
+                message = client.messages.create(timeout=timeout, **params)
         except a.AuthenticationError as exc:
             raise LLMError("Claude credentials missing or invalid: run `ant auth login` "
                            "or set ANTHROPIC_API_KEY") from exc
@@ -277,6 +332,8 @@ class AnthropicLLM:
             raise LLMError("Claude API rate limit reached; try again shortly") from exc
         except a.APIStatusError as exc:
             raise LLMError(f"Claude API error {exc.status_code}: {exc.message}") from exc
+        except a.APITimeoutError as exc:
+            raise LLMTimeout(f"Claude request timed out after {timeout:.0f}s") from exc
         except a.APIConnectionError as exc:
             raise LLMError(f"Could not reach the Claude API: {exc}") from exc
         except a.AnthropicError as exc:   # e.g. no credentials configured at all
@@ -300,6 +357,7 @@ class AnthropicLLM:
 
 
 def request_key(params: dict[str, Any], provider: str = "anthropic") -> str:
+    params = {k: v for k, v in params.items() if k != "timeout_s"}   # not part of the request
     keyed = {**params, "_provider": provider} if provider != "anthropic" else params
     return hashlib.sha256(json.dumps(keyed, sort_keys=True, default=str).encode()).hexdigest()
 
@@ -358,7 +416,9 @@ def recorded_config(fixtures_dir: Path | str, provider: str | None = None) -> Mo
     data = json.loads(manifest.read_text(encoding="utf-8"))
     return ModelConfig(provider=provider, model=data["model"],
                        verifier_model=data["verifier_model"], judge_model=data["judge_model"],
-                       free_tier=bool(data.get("free_tier")))
+                       free_tier=bool(data.get("free_tier")),
+                       thinking=data["thinking"] if "thinking" in data   # older recordings:
+                       else dict(THINKING_DEFAULTS.get(provider, {})))      # provider defaults
 
 
 class RateLimitedLLM:

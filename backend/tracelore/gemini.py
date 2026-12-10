@@ -15,12 +15,17 @@ blocks (`gemini_thought_signature`, base64) and sent back on the same parts in t
 multi-turn function calling requires. Free-tier rate limits (429 RESOURCE_EXHAUSTED) are retried
 with backoff, honoring the server's suggested delay; a used-up daily quota stops at once.
 
+Gemini 3 models always think; `effort` only sets how much (thinking_level), so it is a recorded
+setting. Each request attempt has an HTTP timeout (TRACELORE_LLM_TIMEOUT_S), and a request may
+carry `timeout_s`, a deadline that covers its retries too: past it, LLMTimeout is raised.
+
 The key comes from GEMINI_API_KEY (or GOOGLE_API_KEY), created in Google AI Studio.
 """
 
 from __future__ import annotations
 
 import base64
+import math
 import os
 import random
 import re
@@ -28,12 +33,20 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from tracelore.llm import LLMError, LLMRefusal, LLMResponse, Usage, priced
+from tracelore.llm import (
+    LLMError,
+    LLMRefusal,
+    LLMResponse,
+    LLMTimeout,
+    Usage,
+    priced,
+    request_timeout_s,
+)
 
 SIGNATURE = "gemini_thought_signature"
 CALL_ID = "gemini_call_id"
-EFFORT_TO_LEVEL = {"low": "LOW", "medium": "MEDIUM", "high": "HIGH", "xhigh": "HIGH",
-                   "max": "HIGH"}
+EFFORT_TO_LEVEL = {"minimal": "MINIMAL", "low": "LOW", "medium": "MEDIUM", "high": "HIGH",
+                   "xhigh": "HIGH", "max": "HIGH"}
 REFUSALS = {"SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION", "IMAGE_SAFETY",
             "MODEL_ARMOR"}
 RETRY_CODES = {429, 500, 502, 503, 504}
@@ -72,14 +85,28 @@ class GeminiLLM:
     # -- request ------------------------------------------------------------------------------
 
     def create(self, **params: Any) -> LLMResponse:
+        params = dict(params)
+        budget = params.pop("timeout_s", None)
         model = params["model"]
         contents = to_contents(self._types, params.get("messages") or [])
         config = to_config(self._types, params)
-        response = self._generate(model, contents, config)
+        response = self._generate(model, contents, config, budget)
         return from_response(response, model)
 
-    def _generate(self, model: str, contents: Any, config: Any) -> Any:
+    def _generate(self, model: str, contents: Any, config: Any,
+                  budget: float | None = None) -> Any:
+        per_attempt = request_timeout_s()
+        deadline = time.monotonic() + budget if budget else math.inf
+        limit = f"its {budget:.0f}s budget" if budget else f"{per_attempt:.0f}s"
+
+        def remaining() -> float:
+            return deadline - time.monotonic()
+
         for attempt in range(self.max_retries + 1):
+            timeout = min(per_attempt, remaining())
+            if timeout < 1:
+                raise LLMTimeout(f"Gemini request stopped at {limit}")
+            config.http_options = self._types.HttpOptions(timeout=int(timeout * 1000))
             try:
                 return self.client.models.generate_content(model=model, contents=contents,
                                                            config=config)
@@ -97,16 +124,35 @@ class GeminiLLM:
                 if delay is None:
                     delay = min(self.max_delay, self.base_delay * 2 ** attempt)
                     delay *= 0.5 + random.random() / 2
+                delay = min(delay, self.max_delay)
+                if delay >= remaining():
+                    raise LLMTimeout(f"Gemini rate limit: a retry in {delay:.0f}s would pass "
+                                     f"{limit}") from exc
                 self.retries += 1
-                self._sleep(min(delay, self.max_delay))
+                self._sleep(delay)
             except LLMError:
                 raise
             except Exception as exc:  # noqa: BLE001 - network and SDK errors become LLMError
-                if attempt == self.max_retries:
+                if _is_timeout(exc):
+                    # Retrying a slow request rarely helps and would double the wait.
+                    raise LLMTimeout(f"Gemini request timed out after {timeout:.0f}s "
+                                     f"(limit: {limit})") from exc
+                delay = min(self.max_delay, self.base_delay * 2 ** attempt)
+                if attempt == self.max_retries or delay >= remaining():
                     raise LLMError(f"Could not reach the Gemini API: {exc}") from exc
                 self.retries += 1
-                self._sleep(min(self.max_delay, self.base_delay * 2 ** attempt))
+                self._sleep(delay)
         raise LLMError("unreachable")
+
+
+def _is_timeout(exc: BaseException) -> bool:
+    import httpx
+
+    while exc is not None:
+        if isinstance(exc, (httpx.TimeoutException, TimeoutError)):
+            return True
+        exc = exc.__cause__ or exc.__context__
+    return False
 
 
 def _error(exc: Any, model: str) -> LLMError:
@@ -262,11 +308,12 @@ def from_response(response: Any, model: str) -> LLMResponse:
     um = response.usage_metadata
     prompt = (um.prompt_token_count or 0) if um else 0
     cached = (um.cached_content_token_count or 0) if um else 0
+    thoughts = (um.thoughts_token_count or 0) if um else 0
     usage = Usage(
         input_tokens=prompt - cached + ((um.tool_use_prompt_token_count or 0) if um else 0),
-        output_tokens=((um.candidates_token_count or 0) + (um.thoughts_token_count or 0))
+        output_tokens=((um.candidates_token_count or 0) + thoughts)
         if um else 0,       # thinking is billed as output
-        cache_read_input_tokens=cached, calls=1)
+        cache_read_input_tokens=cached, thinking_tokens=thoughts, calls=1)
     priced(usage, model, "gemini")
     return LLMResponse(content=blocks, stop_reason=stop,
                        model=getattr(response, "model_version", None) or model, usage=usage)

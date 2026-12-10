@@ -19,13 +19,16 @@ select lines ─▶ Origin Finder ─▶ evidence (tiers 1-4) ─▶ gaps? ─�
    past formatting, rename, lint and bulk commits to the change that gave the lines their meaning.
    Re-indents into a new block are reported as block changes, not skipped silently.
 2. **Evidence (deterministic).** The origin commit is linked to its PR (commit-to-PR API, `(#N)`
-   subjects, merge messages), then to line-anchored review comments and linked issues. Every item
+   subjects, merge messages), then to line-anchored review comments and linked issues. A block
+   change's PR is fetched too, with the issues its description references. Every item
    gets a stable ID (`pr:4812`, `review_comment:991`, `commit:abc123def456`) and a tier: 1 directly
    linked, 2 linked from the PR, 3 followed reference, 4 possibly related.
 3. **Gap check (rules).** Missing PR, unfollowed references, reverts, unconfirmed `closes #N`, or a
    custom question open a gap. No gaps, no agent.
 4. **Bounded agent (LLM, LangGraph).** Read-only tools (`get_issue`, `get_pr_discussion`,
-   `get_commit_diff`, `search_history`, ...) with hard budgets: 8 tool calls, 60 s, 200k tokens.
+   `get_commit_diff`, `search_history`, ...) with hard budgets: 8 tool calls, 30 s
+   (`TRACELORE_AGENT_BUDGET_S`), 200k tokens. The time budget is enforced: each model call gets
+   the time left as its deadline and is cut off there, and the answer notes what was skipped.
    Repository text is wrapped as untrusted data, and the agent cannot run code or write anything.
 5. **Synthesis and checks.** The model writes claims that each cite evidence IDs. Code drops claims
    citing unknown IDs. A second, cheaper model marks each claim supported, partial or
@@ -46,6 +49,14 @@ labeled placeholders runs only with `TRACELORE_LLM_PROVIDER=fake`, for tests.
 | `anthropic` | `claude-opus-5-5` | `claude-sonnet-5-5` | `claude-opus-5-5` |
 
 Override any of them with `TRACELORE_MODEL`, `TRACELORE_VERIFIER_MODEL`, `TRACELORE_JUDGE_MODEL`.
+
+Each role also has a thinking level, set with `TRACELORE_THINKING_AGENT`, `_SYNTHESIS`,
+`_VERIFIER` and `_JUDGE`. Gemini defaults: agent `low`, synthesis `low`, verifier `minimal`,
+judge `medium` (Gemini levels: minimal, low, medium, high). Claude keeps medium, high, medium,
+high. **Gemini 3 models always think** (there is no "off"), so the level is a recorded setting:
+it is stored with every investigation's metrics, in recordings, and in the benchmark's
+`results.json`, and thinking tokens are logged separately. Each model request also has a timeout
+(`TRACELORE_LLM_TIMEOUT_S`, default 60 s).
 On Gemini's free tier Google may use prompts to improve its products, so TraceLore warns at
 startup: use public repositories only (set `TRACELORE_GEMINI_TIER=paid` on a paid key).
 
@@ -87,7 +98,7 @@ Or everything (Postgres, API, web) with Docker: `docker compose up --build`.
 | Agent loop | LangGraph state graph with tool, time and token budgets |
 | API | FastAPI, Server-Sent Events, SQLAlchemy (SQLite locally, Postgres in Docker) |
 | Web | Next.js 16, React 19, TypeScript, Tailwind, Shiki |
-| Quality | pytest (91 tests, no network), ruff, ESLint, GitHub Actions |
+| Quality | pytest (98 tests, no network), ruff, ESLint, GitHub Actions |
 
 ## Repository layout
 

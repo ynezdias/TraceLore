@@ -49,6 +49,9 @@ class Confidence(BaseModel):
 class Answer(BaseModel):
     summary: str
     abstained: bool                     # True when no documented rationale survived verification
+    # Rule-based one-liner, e.g. "Origin undocumented (2011); current placement explained by
+    # PR #5917". Empty in answers stored before it existed.
+    headline: str = ""
     origin: OriginInfo
     timeline: list[TimelineEvent] = Field(default_factory=list)
     claims: list[Claim] = Field(default_factory=list)

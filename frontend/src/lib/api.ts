@@ -41,6 +41,7 @@ export interface TimelineEvent {
 export interface Answer {
   summary: string;
   abstained: boolean;
+  headline?: string; // rule-based, e.g. "Origin undocumented (2011); current placement explained by PR #5917"
   origin: { commit: string; skipped: string[]; structural: string[] };
   timeline: TimelineEvent[];
   claims: Claim[];

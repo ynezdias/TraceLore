@@ -132,7 +132,7 @@ def resolve_repo(q: Question, repo_map: dict[str, str], clone_dir: Path) -> Path
 # -- systems -----------------------------------------------------------------------------------
 
 
-def run_b0(repo: Path, q: Question, llm: LLM, model: str,
+def run_b0(repo: Path, q: Question, llm: LLM, model: str, effort: str = "high",
            ) -> tuple[str, list[Evidence], Answer, Usage, dict[str, Any]]:
     """git blame on the line, then an LLM summarizes that commit. No verifier."""
     t0 = time.monotonic()
@@ -153,7 +153,7 @@ def run_b0(repo: Path, q: Question, llm: LLM, model: str,
                + f"\n\nLast commit to touch them (git blame): commit:{sha[:12]}")
     t1 = time.monotonic()
     draft, usage = synthesize(llm, model=model, question=q.question, context=context,
-                              evidence=[ev])
+                              evidence=[ev], effort=effort)
     t2 = time.monotonic()
     claims, removed = check_citations(draft, [ev])
     answer = finalize(origin=origin, report=report, evidence=[ev], draft=draft, claims=claims,
@@ -169,7 +169,11 @@ def run_b0(repo: Path, q: Question, llm: LLM, model: str,
 
 def system_options(system: str, question: str, models: ModelConfig | None = None) -> Options:
     models = models or model_config()
-    opts = Options(question=question, model=models.model, verifier_model=models.verifier_model)
+    think = models.thinking
+    opts = Options(question=question, model=models.model, verifier_model=models.verifier_model,
+                   agent_effort=think.get("agent", "medium"),
+                   synthesis_effort=think.get("synthesis", "high"),
+                   verifier_effort=think.get("verifier", "medium"))
     if system == "b1":
         opts.use_agent = opts.use_verifier = False
     elif system == "no_classifier":
@@ -190,7 +194,8 @@ def run_one(system: str, q: Question, repo: Path, llm: LLM, github: GitHubClient
     t0 = time.monotonic()
     try:
         if system == "b0":
-            sha, evidence, answer, usage, pred.metrics = run_b0(repo, q, llm, models.model)
+            sha, evidence, answer, usage, pred.metrics = run_b0(
+                repo, q, llm, models.model, models.thinking.get("synthesis", "high"))
         else:
             result = investigate(repo, q.path, q.start, q.end, rev=q.rev, llm=llm, github=github,
                                  options=system_options(system, q.question, models))
@@ -207,18 +212,23 @@ def run_one(system: str, q: Question, repo: Path, llm: LLM, github: GitHubClient
             pred.error = "ModelUnavailable: " + "; ".join(answer.limitations)
             return pred
         if judge is not None and answer.claims:
-            pred.judgments = judge_claims(judge, answer, evidence, models.judge_model)
+            pred.judgments = judge_claims(judge, answer, evidence, models.judge_model,
+                                          models.thinking.get("judge", "high"))
     except (GitError, GitHubError, LLMError, InvestigationError, FileNotFoundError) as exc:
         pred.latency_s = time.monotonic() - t0
         pred.error = f"{type(exc).__name__}: {exc}"
     return pred
 
 
+def _thinking_text(levels: dict[str, str]) -> str:
+    return ", ".join(f"{role} {level}" for role, level in levels.items())
+
+
 def judge_claims(judge_llm: LLM, answer: Answer, evidence: list[Evidence], model: str,
-                 ) -> list[dict[str, Any]]:
+                 effort: str = "high") -> list[dict[str, Any]]:
     """Ask a judge model whether each claim's cited excerpts support it."""
     verdicts, _, _ = judge(judge_llm, model=model, summary=answer.summary,
-                           claims=answer.claims, evidence=evidence, effort="high")
+                           claims=answer.claims, evidence=evidence, effort=effort)
     return [{"claim": c.text, "support": c.support, "source_ids": c.source_ids,
              "verdict": v["verdict"], "reason": v.get("reason", "")}
             for c, v in zip(answer.claims, verdicts, strict=True)]
@@ -388,6 +398,8 @@ def results_markdown(scores: dict[str, dict[str, Any]], *, questions: list[Quest
         f"provider {versions.get('provider')}: answers `{versions.get('model')}`, verifier "
         f"`{versions.get('verifier_model')}`, citation judge `{versions.get('judge_model')}`"
         + (" (free tier; costs are paid-tier estimates)" if versions.get("free_tier") else "")
+        + (f"; thinking {_thinking_text(versions['thinking'])}" if versions.get("thinking")
+           else "")
         + f". Every prediction and judgment: `{run_file}`.",
         "",
         "Systems: **b0** git blame + one LLM call; **b1** Origin Finder + PR evidence + one LLM "

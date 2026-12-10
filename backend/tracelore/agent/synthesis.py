@@ -4,7 +4,8 @@
 2. check_citations(): drops cited IDs that don't exist; a claim left with none is removed.
 3. verify(): a second, cheaper model checks each claim against the excerpts it cites. Unsupported
    claims are removed; partly supported ones are relabeled "inferred".
-4. finalize(): code, not the model, decides confidence and whether the answer abstains.
+4. finalize(): code, not the model, decides confidence, the headline and whether the answer
+   abstains.
 """
 
 from __future__ import annotations
@@ -152,6 +153,26 @@ def message_has_body(message: str) -> bool:
     return any(line.strip() and not _TRAILER.match(line.strip()) for line in body.splitlines())
 
 
+def origin_rationale(report: EvidenceReport, evidence: list[Evidence]) -> str:
+    """How well the origin change itself is explained: high, medium or low."""
+    def rel(r: str) -> list[Evidence]:
+        return [e for e in evidence if e.relation == r]
+
+    closing = [e for e in rel("closes") if e.tier == 2]
+    if rel("reviewed_in") or any(_substantive(e.excerpt) for e in rel("introduced_in")) or any(
+            _substantive(e.excerpt) for e in closing):
+        return "high"
+    if message_has_body(report.origin_message):
+        return "medium"
+    return "low"
+
+
+def placement_explainer(evidence: list[Evidence]) -> Evidence | None:
+    """A block-change PR whose description says something (why the line sits where it does)."""
+    return next((e for e in evidence
+                 if e.relation == "restructured_in" and _substantive(e.excerpt)), None)
+
+
 def compute_confidence(origin: Origin, report: EvidenceReport,
                        evidence: list[Evidence]) -> Confidence:
     def rel(r: str) -> list[Evidence]:
@@ -161,13 +182,10 @@ def compute_confidence(origin: Origin, report: EvidenceReport,
     review = bool(rel("reviewed_in"))
     linked_issue = [e for e in evidence if e.relation in ("closes", "mentions") and e.tier == 2]
 
-    if review or any(_substantive(e.excerpt) for e in rel("introduced_in")) or any(
-            _substantive(e.excerpt) for e in linked_issue if e.relation == "closes"):
-        documented = "high"
-    elif message_has_body(report.origin_message):
+    documented = origin_rationale(report, evidence)
+    if documented == "low" and placement_explainer(evidence):
+        # The origin says nothing, but the change that put the line in its current block does.
         documented = "medium"
-    else:
-        documented = "low"
 
     if has_pr and (review or linked_issue):
         completeness = "high"
@@ -191,7 +209,8 @@ def build_timeline(origin: Origin, evidence: list[Evidence]) -> list[TimelineEve
     kinds = {"introduced_by": "origin", "restructured_by": "restructured",
              "modified_by": "modified", "reverted_by": "reverted", "earlier_version": "earlier",
              "introduced_in": "pr", "restructured_in": "pr", "reviewed_in": "review",
-             "closes": "issue", "mentions": "issue", "claims_to_close": "issue"}
+             "closes": "issue", "mentions": "issue", "claims_to_close": "issue",
+             "mentioned_in_restructure_pr": "issue"}
     events = [TimelineEvent(date=e.date, event=e.title, source_ids=[e.id], kind=kinds[e.relation])
               for e in evidence if e.relation in kinds and e.date]
     for s in origin.skipped:
@@ -212,6 +231,20 @@ def origin_info(origin: Origin) -> OriginInfo:
 def _where(origin: Origin) -> str:
     c = origin.commit
     return f"commit {c.sha[:10]} (\"{c.subject}\", {c.author}, {c.date})"
+
+
+def headline(origin: Origin, report: EvidenceReport, evidence: list[Evidence],
+             abstained: bool, mode: str) -> str:
+    """One line on what the history explains, decided by rules (shown above the summary)."""
+    if mode == "evidence_only":
+        return "Evidence only"
+    explainer = placement_explainer(evidence)
+    if explainer and origin_rationale(report, evidence) == "low":
+        year = (origin.commit.date or "")[:4]
+        number = explainer.id.partition(":")[2]
+        return (f"Origin undocumented{f' ({year})' if year else ''}; current placement "
+                f"explained by PR #{number}")
+    return "No documented rationale" if abstained else "Documented rationale"
 
 
 def _fallback_summary(origin: Origin, abstained: bool) -> str:
@@ -243,6 +276,7 @@ def finalize(*, origin: Origin, report: EvidenceReport, evidence: list[Evidence]
 
     return Answer(
         summary=summary, abstained=abstained, origin=origin_info(origin),
+        headline=headline(origin, report, evidence, abstained, mode),
         timeline=build_timeline(origin, evidence), claims=claims, limitations=limitations,
         confidence=compute_confidence(origin, report, evidence), removed_claims=removed,
         mode=mode,

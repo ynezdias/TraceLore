@@ -7,6 +7,7 @@ them to the browser over SSE.
 
 from __future__ import annotations
 
+import os
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -34,6 +35,7 @@ from tracelore.pipeline.evidence import TIER_NAMES, Evidence, gather_evidence
 
 DEFAULT_QUESTION = "Why does this code exist?"
 MAX_SELECTION_LINES = 200
+DEFAULT_AGENT_BUDGET_S = 30.0
 
 
 @dataclass
@@ -42,14 +44,27 @@ class Options:
     # From TRACELORE_LLM_PROVIDER / TRACELORE_MODEL / TRACELORE_VERIFIER_MODEL (see llm.py).
     model: str = field(default_factory=lambda: model_config().model)
     verifier_model: str = field(default_factory=lambda: model_config().verifier_model)
-    synthesis_effort: str = "high"
-    agent_effort: str = "medium"
-    verifier_effort: str = "medium"
+    # Thinking level per role, from TRACELORE_THINKING_<ROLE> or the provider's defaults.
+    synthesis_effort: str = field(default_factory=lambda: _thinking("synthesis"))
+    agent_effort: str = field(default_factory=lambda: _thinking("agent"))
+    verifier_effort: str = field(default_factory=lambda: _thinking("verifier"))
     use_classifier: bool = True        # ablation switches (plan section 9)
     use_review_comments: bool = True
     use_agent: bool = True
     use_verifier: bool = True
-    budget: Budget = field(default_factory=Budget)
+    budget: Budget = field(default_factory=lambda: Budget(max_seconds=_agent_budget_s()))
+
+
+def _thinking(role: str) -> str:
+    return model_config().thinking.get(role, "medium")
+
+
+def _agent_budget_s() -> float:
+    """TRACELORE_AGENT_BUDGET_S: wall-clock budget for the gap-filling agent (default 30 s)."""
+    try:
+        return float(os.environ.get("TRACELORE_AGENT_BUDGET_S") or DEFAULT_AGENT_BUDGET_S)
+    except ValueError:
+        return DEFAULT_AGENT_BUDGET_S
 
 
 @dataclass
@@ -75,7 +90,7 @@ class Result:
     steps: list[Step]
     usage: Usage
     duration_s: float
-    versions: dict[str, str]
+    versions: dict[str, Any]
     gaps: list[str] = field(default_factory=list)
     open_gaps: list[str] = field(default_factory=list)
     agent: dict[str, Any] = field(default_factory=dict)
@@ -209,6 +224,9 @@ def investigate(
                 "provider": getattr(llm, "provider", "unknown") if llm else "none",
                 "model": opts.model if llm else "none",
                 "verifier_model": opts.verifier_model if (llm and opts.use_verifier) else "none"}
+    if llm:
+        versions["thinking"] = {"agent": opts.agent_effort, "synthesis": opts.synthesis_effort,
+                                "verifier": opts.verifier_effort}
 
     def done(answer: Answer, gaps: list[Gap], run: AgentRun | None) -> Result:
         emit("done", "Answer ready" if answer.mode == "full" else "Evidence ready (no model used)")
@@ -219,6 +237,7 @@ def investigate(
             "cache_hits": (github.cache_hits - gh_before[2]) if github else 0,
             "used_agent_loop": run is not None,
             "agent_tool_calls": run.tool_calls if run else 0,
+            "agent_stop": run.stop if run else "",
             "claims_drafted": claims_drafted,
             "claims_removed": dict(claims_removed),
         }
@@ -299,6 +318,10 @@ def investigate(
             emit("verify", f"Verifier unavailable: {exc}", status="error")
     if run and run.stop.startswith("error"):
         extra.append(f"Gap-filling stopped early: {run.stop}")
+    elif run and run.stop == "time_budget":
+        extra.append(f"Gap-filling was stopped at its {opts.budget.max_seconds:.0f}s time budget "
+                     f"({run.tool_calls} tool call{'s' * (run.tool_calls != 1)}), so some gaps "
+                     f"were not looked into.")
 
     answer = finalize(origin=origin, report=report, evidence=evidence, draft=draft,
                       claims=claims, removed=removed, summary_supported=summary_ok,
