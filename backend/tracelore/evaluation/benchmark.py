@@ -26,6 +26,7 @@ Metrics (a metric with no data is reported as empty, never as zero)
 from __future__ import annotations
 
 import json
+import math
 import statistics
 import time
 from collections import Counter
@@ -354,19 +355,25 @@ def score(questions: list[Question], preds: list[Prediction]) -> dict[str, Any]:
     }
 
 
+def _up(v: float, digits: int) -> float:
+    f = 10 ** digits
+    return math.ceil(v * f - 1e-9) / f
+
+
 def _fmt(v: Any, kind: str) -> str:
+    """Never flatter a result: shares round down; times and costs round up."""
     if v is None:
         return "–"
     if kind == "pct":
-        return f"{v:.0%}"
+        return f"{math.floor(v * 100 + 1e-9)}%"
     if kind == "f":
         return f"{v:.2f}"
     if kind == "s":
-        return f"{v:.1f}s"
+        return f"{_up(v, 1):.1f}s"
     if kind == "ms":
-        return f"{v:.0f} ms"
+        return f"{_up(v, 0):.0f} ms"
     if kind == "usd":
-        return f"${v:.3f}"
+        return f"${_up(v, 4):.4f}"
     if kind == "min":
         return f"{v / 60:.1f} min"
     return str(v)

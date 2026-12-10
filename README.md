@@ -23,10 +23,13 @@ select lines ─▶ Origin Finder ─▶ evidence (tiers 1-4) ─▶ gaps? ─�
    change's PR is fetched too, with the issues its description references. Every item
    gets a stable ID (`pr:4812`, `review_comment:991`, `commit:abc123def456`) and a tier: 1 directly
    linked, 2 linked from the PR, 3 followed reference, 4 possibly related.
-3. **Gap check (rules).** Missing PR, unfollowed references, reverts, unconfirmed `closes #N`, or a
-   custom question open a gap. No gaps, no agent.
+3. **Gap check (rules).** The agent runs only for a concrete gap: an unfollowed `#N` or commit
+   reference, no PR for the origin or for a block change, or a revert whose message gives no
+   reason. An unconfirmed `closes #N` or a custom question is passed to the agent when it runs,
+   but doesn't start it. No concrete gap, no agent.
 4. **Bounded agent (LLM, LangGraph).** Read-only tools (`get_issue`, `get_pr_discussion`,
-   `get_commit_diff`, `search_history`, ...) with hard budgets: 8 tool calls, 30 s
+   `get_commit_diff`, `search_history`, ...). Its first turn must call a tool (`tool_choice`
+   "any"; Gemini function-calling mode `ANY`). Hard budgets: 8 tool calls, 30 s
    (`TRACELORE_AGENT_BUDGET_S`), 200k tokens. The time budget is enforced: each model call gets
    the time left as its deadline and is cut off there, and the answer notes what was skipped.
    Repository text is wrapped as untrusted data, and the agent cannot run code or write anything.

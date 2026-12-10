@@ -53,6 +53,8 @@ def metrics_record(result: Result, *, source: str, repo: str | None = None) -> d
         "github_requests": m.get("github_requests", 0),
         "cache_hits": m.get("cache_hits", 0),
         "used_agent_loop": m.get("used_agent_loop", False),
+        # Gap kinds phase 1 found; the agent runs only for no_pr, reference or revert.
+        "gap_kinds": m.get("gap_kinds", []),
         "agent_tool_calls": m.get("agent_tool_calls", 0),
         "agent_stop": m.get("agent_stop", ""),
         # The model that wrote the answer, and every 503/timeout fallback (role, requested,

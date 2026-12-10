@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from tracelore import __version__
-from tracelore.agent.loop import AgentRun, Budget, Gap, assess_gaps, run_agent
+from tracelore.agent.loop import AgentRun, Budget, Gap, assess_gaps, needs_agent, run_agent
 from tracelore.agent.prompts import PROMPT_VERSION, render_code
 from tracelore.agent.schema import Answer, ModelFallback
 from tracelore.agent.synthesis import (
@@ -248,6 +248,7 @@ def investigate(
             "github_requests": (github.requests - gh_before[1]) if github else 0,
             "cache_hits": (github.cache_hits - gh_before[2]) if github else 0,
             "used_agent_loop": run is not None,
+            "gap_kinds": sorted({g.kind for g in gaps}),
             "agent_tool_calls": run.tool_calls if run else 0,
             "agent_stop": run.stop if run else "",
             "claims_drafted": claims_drafted,
@@ -274,7 +275,11 @@ def investigate(
     question = opts.question if opts.question.strip() != DEFAULT_QUESTION else None
     gaps = assess_gaps(repo, origin, report, question) if opts.use_agent else []
     run: AgentRun | None = None
-    if gaps:
+    if gaps and not needs_agent(gaps):
+        kinds = ", ".join(sorted({g.kind.replace("_", " ") for g in gaps}))
+        emit("phase2", f"No concrete gap ({kinds} only): the agent is not run",
+             gaps=[g.text for g in gaps])
+    elif gaps:
         emit("phase2", f"{len(gaps)} gap{'s' * (len(gaps) > 1)} to fill",
              gaps=[g.text for g in gaps])
         toolbox = ToolBox(repo, report.slug, github, evidence)

@@ -1,6 +1,9 @@
 """Phase 2: decide whether the evidence leaves gaps, and if so, fill them with a bounded agent.
 
-assess_gaps() is plain rules, so phase 2 only runs when there is something specific to look for.
+assess_gaps() is plain rules, and the agent only runs when one of them is a concrete gap
+(CONCRETE_GAPS: an unfollowed #N or commit reference, no pull request for the origin or a block
+change, a revert with no stated reason). Its first turn must call a tool (tool_choice "any",
+Gemini function-calling mode ANY), so a run never ends with no lookups made.
 run_agent() is a small LangGraph graph (agent -> tools -> agent ...) that stops at whichever
 budget runs out first: tool calls, wall-clock time or tokens. The time budget is enforced, not just
 checked afterwards: each model call gets the time that is left as its deadline and is abandoned
@@ -29,6 +32,11 @@ _ISSUE_NUM = re.compile(r"(?<![\w/#])#(\d+)\b")
 _SHA_REF = re.compile(r"\b(?:commit|revert(?:s|ed)?|see|in|from)\s+([0-9a-f]{7,40})\b", re.I)
 MAX_REFERENCE_GAPS = 3
 MIN_CALL_SECONDS = 3.0    # less time left than this: don't start another model call
+# Gap kinds that start the agent. "dubious_link" and "question" are passed along when it runs,
+# but don't start it on their own: there is nothing specific to look up.
+CONCRETE_GAPS = ("no_pr", "reference", "revert")
+_REVERT_LINE = re.compile(r"^this reverts commit [0-9a-f]{7,40}\.?$", re.I)
+_TRAILER = re.compile(r"^[A-Za-z-]+: \S")
 
 Emit = Callable[[str, dict[str, Any]], None]
 
@@ -44,6 +52,19 @@ class Budget:
 class Gap:
     kind: str     # no_pr | reference | revert | dubious_link | question
     text: str
+
+
+def needs_agent(gaps: list[Gap]) -> bool:
+    """True if any gap is concrete enough to send the agent after."""
+    return any(g.kind in CONCRETE_GAPS for g in gaps)
+
+
+def revert_reason(message: str) -> str:
+    """What a revert's message says beyond its subject, "This reverts commit X." and trailers."""
+    body = message.strip().partition("\n")[2]
+    kept = [ln.strip() for ln in body.splitlines()
+            if ln.strip() and not _REVERT_LINE.match(ln.strip()) and not _TRAILER.match(ln.strip())]
+    return " ".join(kept)
 
 
 @dataclass
@@ -97,13 +118,23 @@ def assess_gaps(repo: Any, origin: Origin, report: EvidenceReport,
         gaps.append(Gap("reference", f"The origin commit message refers to commit {sha}, "
                                      f"which has not been looked at."))
 
-    if c.subject.lower().startswith("revert"):
+    if report.slug and origin.structural and not any(e.relation == "restructured_in" for e in ev):
+        s = origin.structural[0].commit
+        gaps.append(Gap("no_pr", f"No pull request is linked to the block change commit:"
+                                 f"{s.sha[:12]} ('{s.subject}') that moved these lines into their "
+                                 f"current block. Look for why the block was added."))
+
+    # A revert is a gap only when nothing says why: no reason in its message and, for the
+    # origin, no linked pull request.
+    if (c.subject.lower().startswith("revert") and not revert_reason(report.origin_message)
+            and report.pull_request is None):
         gaps.append(Gap("revert", f"The origin commit commit:{c.sha[:12]} ('{c.subject}') is a "
-                                  f"revert: find the change it undid and why it was undone."))
+                                  f"revert with no stated reason: find the change it undid and "
+                                  f"why it was undone."))
     for e in ev:
-        if e.relation == "reverted_by":
-            gaps.append(Gap("revert", f"{e.id} ('{e.title}') reverted a change to these lines; "
-                                      f"find out why."))
+        if e.relation == "reverted_by" and not revert_reason(e.excerpt or ""):
+            gaps.append(Gap("revert", f"{e.id} ('{e.title}') reverted a change to these lines "
+                                      f"with no stated reason; find out why."))
         elif e.relation == "claims_to_close":
             gaps.append(Gap("dubious_link", f"{e.id} is referenced as closed by this change but "
                                             f"didn't close then; check whether the reference is "
@@ -150,6 +181,9 @@ def run_agent(
             timeout_s=round(time_left(), 1))
         if tools_off:
             params["tool_choice"] = {"type": "none"}
+        elif run.turns == 0:
+            # The agent only runs for a concrete gap, so its first turn must look something up.
+            params["tool_choice"] = {"type": "any"}
         resp = llm.create(**params)
         run.usage.add(resp.usage)
         run.turns += 1

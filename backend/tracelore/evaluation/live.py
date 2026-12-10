@@ -6,23 +6,34 @@ fallback model answered, latency, time per stage, tokens (thinking separately) a
 Failures are counted, never dropped.
 
 Lines file: one `path:start[-end]` per line; `#` starts a comment.
+
+Each record keeps the answer's claims and the excerpts they cite, so a judge model can score
+citation precision afterwards (judge_live), and two runs over the same lines (e.g. with and
+without the agent) can be compared line by line (compare_markdown).
 """
 
 from __future__ import annotations
 
+import csv
+import io
+import math
 import statistics
 import time
 from collections import Counter
 from collections.abc import Callable
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from tracelore.agent.schema import Claim
+from tracelore.agent.synthesis import judge
 from tracelore.evaluation.benchmark import STAGES, _fmt, _pct
 from tracelore.git_engine.git import GitError
 from tracelore.github.client import GitHubClient, GitHubError
-from tracelore.investigation import InvestigationError, investigate
+from tracelore.investigation import InvestigationError, Options, investigate
 from tracelore.llm import LLM, LLMError
 from tracelore.metrics import metrics_record
+from tracelore.pipeline.evidence import Evidence
 
 
 def load_targets(path: Path | str) -> list[tuple[str, int, int]]:
@@ -38,18 +49,26 @@ def load_targets(path: Path | str) -> list[tuple[str, int, int]]:
 
 
 def run_live(repo: Path | str, rev: str, targets: list[tuple[str, int, int]], *, llm: LLM,
-             github: GitHubClient | None, repo_url: str = "",
+             github: GitHubClient | None, repo_url: str = "", use_agent: bool = True,
              on_record: Callable[[dict[str, Any]], None] | None = None) -> list[dict[str, Any]]:
-    """One metrics record per target (see tracelore.metrics), plus what the answer said."""
+    """One metrics record per target (see tracelore.metrics), plus what the answer said: its
+    claims, the claims the checks removed, and the excerpts the claims cite."""
     records = []
     for path, start, end in targets:
         t0 = time.monotonic()
         try:
-            result = investigate(repo, path, start, end, rev=rev, llm=llm, github=github)
+            result = investigate(repo, path, start, end, rev=rev, llm=llm, github=github,
+                                 options=Options(use_agent=use_agent))
             a = result.answer
             rec = metrics_record(result, source="live", repo=repo_url or None)
+            cited_ids = {i for c in a.claims for i in c.source_ids}
             rec.update(headline=a.headline, summary=a.summary, cited=a.mode == "full"
-                       and bool(a.claims), limitations=a.limitations, error="")
+                       and bool(a.claims), limitations=a.limitations, error="",
+                       use_agent=use_agent,
+                       claims=[c.model_dump() for c in a.claims],
+                       removed_claims=[c.model_dump() for c in a.removed_claims],
+                       cited_evidence=[asdict(e) for e in result.evidence
+                                       if e.id in cited_ids])
         except (GitError, GitHubError, LLMError, InvestigationError) as exc:
             rec = {"path": path, "lines": [start, end], "mode": "error", "cited": False,
                    "total_ms": round((time.monotonic() - t0) * 1000, 1),
@@ -98,6 +117,13 @@ def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
         "cost_usd_total": round(sum(costs), 6) if costs else None,
         "cost_per_line_usd": statistics.fmean(costs) if costs else None,
         "github_requests": sum(r.get("github_requests", 0) for r in done),
+        "agent_runs": sum(bool(r.get("used_agent_loop")) for r in done),
+        "agent_tool_calls": sum(r.get("agent_tool_calls", 0) for r in done),
+        # Quality without gold labels: claims per written answer, claims the checks removed.
+        "claims_final": sum(r.get("claims_final", 0) for r in done if r["mode"] == "full"),
+        "claims_removed": sum(sum((r.get("claims_removed") or {}).values())
+                              for r in done if r["mode"] == "full"),
+        "full_answers": sum(r["mode"] == "full" for r in done),
     }
 
 
@@ -161,3 +187,191 @@ def live_markdown(s: dict[str, Any], records: list[dict[str, Any]], *, versions:
         *rows,
         "",
     ])
+
+
+# -- citation precision on a live run (judge model != answer model) ----------------------------
+
+JUDGE_COLUMNS = ["run", "path", "lines", "answered_by", "claim_n", "claim", "support",
+                 "source_ids", "cited_excerpt", "judge_model", "judge_verdict", "judge_reason",
+                 "human"]
+VERDICTS = ("supported", "partial", "unsupported")
+
+
+def _row_key(r: dict[str, Any]) -> tuple[str, str, str, str]:
+    return (str(r["run"]), str(r["path"]), str(r["lines"]), str(r["claim_n"]))
+
+
+def judge_live(run_id: str, records: list[dict[str, Any]], *, judge_llm: LLM, judge_model: str,
+               effort: str = "medium", previous: list[dict[str, Any]] | None = None,
+               ) -> list[dict[str, Any]]:
+    """One row per final claim of every written answer: the claim, the excerpts it cites, and a
+    judge model's verdict. Rows already judged in `previous` are kept (and their human column
+    is never overwritten); rows that failed before are judged again."""
+    if judge_model in {r.get("answered_by") for r in records}:
+        raise ValueError(f"judge model {judge_model} also wrote answers in this run")
+    old = {_row_key(r): r for r in previous or []}
+    rows: list[dict[str, Any]] = []
+    for rec in records:
+        if rec.get("mode") != "full" or not rec.get("claims"):
+            continue
+        lines = f"{rec['lines'][0]}-{rec['lines'][1]}"
+        claims = [Claim(**c) for c in rec["claims"]]
+        evidence = [Evidence(**e) for e in rec.get("cited_evidence") or []]
+        by_id = {e.id: e for e in evidence}
+        base = [{"run": run_id, "path": rec["path"], "lines": lines,
+                 "answered_by": rec.get("answered_by", ""), "claim_n": n, "claim": c.text,
+                 "support": c.support, "source_ids": " ".join(c.source_ids),
+                 "cited_excerpt": "\n\n".join(
+                     f"[{i}] {by_id[i].title}: {by_id[i].excerpt}" if i in by_id
+                     else f"[{i}] (not saved)" for i in c.source_ids)}
+                for n, c in enumerate(claims)]
+        kept = [old.get(_row_key(b)) for b in base]
+        if all(k and k.get("judge_verdict") in VERDICTS for k in kept):
+            rows += [{**b, **{f: k[f] for f in ("judge_model", "judge_verdict", "judge_reason",
+                                                 "human")}} for b, k in zip(base, kept,
+                                                                            strict=True)]
+            continue
+        try:
+            verdicts, _, usage = judge(judge_llm, model=judge_model, summary=rec["summary"],
+                                       claims=claims, evidence=evidence, effort=effort)
+            used = usage.fallbacks[-1]["used"] if usage.fallbacks else judge_model
+            results = [(used, v["verdict"], v.get("reason", "")) for v in verdicts]
+        except (LLMError, KeyError) as exc:
+            results = [("", "error", f"{type(exc).__name__}: {exc}")] * len(base)
+        for b, k, (used, verdict, reason) in zip(base, kept, results, strict=True):
+            rows.append({**b, "judge_model": used, "judge_verdict": verdict,
+                         "judge_reason": reason, "human": (k or {}).get("human", "")})
+    return rows
+
+
+def judge_summary(rows: list[dict[str, Any]], records: list[dict[str, Any]]) -> dict[str, Any]:
+    """Citation precision (supported / judged claims), claims removed per written answer and
+    the abstention rate. Claims the judge could not score are counted, not dropped silently."""
+    judged = [r for r in rows if r["judge_verdict"] in VERDICTS]
+    full = [r for r in records if r.get("mode") == "full"]
+    removed = [sum((r.get("claims_removed") or {}).values()) for r in full]
+    same_model = [r for r in judged if r["judge_model"] == r["answered_by"]]
+    return {
+        "answers_judged": len({(r["path"], r["lines"]) for r in rows}),
+        "claims": len(rows),
+        "claims_judged": len(judged),
+        "claims_not_judged": len(rows) - len(judged),
+        "supported": sum(r["judge_verdict"] == "supported" for r in judged),
+        "partial": sum(r["judge_verdict"] == "partial" for r in judged),
+        "unsupported": sum(r["judge_verdict"] == "unsupported" for r in judged),
+        "citation_precision": (sum(r["judge_verdict"] == "supported" for r in judged)
+                               / len(judged)) if judged else None,
+        "judge_models": dict(Counter(r["judge_model"] for r in judged)),
+        "judge_is_answer_model": len(same_model),
+        "written_answers": len(full),
+        "claims_removed": sum(removed),
+        "claims_removed_per_answer": statistics.fmean(removed) if removed else None,
+        "abstained": sum(bool(r.get("abstained")) for r in full),
+        "abstention_rate": (sum(bool(r.get("abstained")) for r in full) / len(full))
+        if full else None,
+    }
+
+
+def write_judge_csv(path: Path, rows: list[dict[str, Any]]) -> None:
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, fieldnames=JUDGE_COLUMNS, lineterminator="\n")
+    w.writeheader()
+    w.writerows(rows)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(buf.getvalue(), encoding="utf-8")
+
+
+def read_judge_csv(path: Path) -> list[dict[str, Any]]:
+    if not path.exists():
+        return []
+    with open(path, newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+# -- ablation: two runs over the same lines ---------------------------------------------------
+
+
+def floor_pct(v: float | None) -> str:
+    """A share as a whole percent, rounded down (never up)."""
+    return "–" if v is None else f"{math.floor(v * 100 + 1e-9)}%"
+
+
+def compare_markdown(runs: list[tuple[str, dict[str, Any]]],
+                     precision: dict[str, dict[str, Any]] | None = None) -> str:
+    """Side-by-side summary and per-line table for runs over the same lines (label, run JSON).
+    Percentages round down; times and costs round up."""
+    precision = precision or {}
+    keys = [tuple(map(tuple, ((r["path"], *r["lines"]) for r in run["records"])))
+            for _, run in runs]
+    if any(k != keys[0] for k in keys[1:]):
+        raise ValueError("the runs are not over the same lines")
+    sums = [(label, run["summary"]) for label, run in runs]
+
+    def up(v: float | None, digits: int) -> str:
+        if v is None:
+            return "–"
+        f = 10 ** digits
+        return f"{math.ceil(v * f - 1e-9) / f:.{digits}f}"
+
+    def row(name: str, fn: Callable[[str, dict[str, Any]], str]) -> str:
+        return f"| {name} | " + " | ".join(fn(lab, s) for lab, s in sums) + " |"
+
+    def mean_latency(run: dict[str, Any]) -> float | None:
+        done = [r["total_ms"] / 1000 for r in run["records"] if r["mode"] != "error"]
+        return statistics.fmean(done) if done else None
+
+    by_label = dict(runs)
+    lines = [
+        "| Metric | " + " | ".join(lab for lab, _ in sums) + " |",
+        "|---|" + "---|" * len(sums),
+        row("Lines", lambda lab, s: str(s["lines"])),
+        row("Agent ran on", lambda lab, s: f"{s.get('agent_runs', 0)} lines, "
+                                         f"{s.get('agent_tool_calls', 0)} tool calls"),
+        row("Cited answers", lambda lab, s: f"{s['cited_answers']}/{s['lines']} "
+                                          f"({floor_pct(s['cited_rate'])})"),
+        row("Abstained", lambda lab, s: str(s["abstained"])),
+        row("Model failed (evidence only / errors)",
+            lambda lab, s: f"{s['evidence_only']} / {s['errors']}"),
+        row("Final claims (total)", lambda lab, s: str(s.get("claims_final", "–"))),
+        row("Claims removed by the checks", lambda lab, s: str(s.get("claims_removed", "–"))),
+        row("Citation precision (judge)", lambda lab, s: (
+            f"{precision[lab]['supported']}/{precision[lab]['claims_judged']} "
+            f"({floor_pct(precision[lab]['citation_precision'])})") if lab in precision
+            else "not judged"),
+        row("Fallback used", lambda lab, s: floor_pct(s["fallback_rate"])),
+        row("Latency mean", lambda lab, s: f"{up(mean_latency(by_label[lab]), 1)} s"),
+        row("Latency p50 / p95", lambda lab, s: f"{up(s['latency_p50_s'], 1)} s / "
+                                              f"{up(s['latency_p95_s'], 1)} s"),
+        row("Agent stage (median)", lambda lab, s: (
+            f"{up((s['stage_p50_ms'].get('agent') or 0) / 1000, 1)} s"
+            if s["stage_p50_ms"].get("agent") is not None else "–")),
+        row("Model calls", lambda lab, s: str(s["model_calls"])),
+        row("Tokens in / out / thinking", lambda lab, s: (
+            f"{s['tokens'].get('input', 0)} / {s['tokens'].get('output', 0)} / "
+            f"{s['tokens'].get('thinking', 0)}")),
+        row("Cost, paid-tier estimate (total)",
+            lambda lab, s: f"${up(s['cost_usd_total'], 4)}"),
+        "",
+        "| Line | " + " | ".join(f"{lab}: outcome, claims, time" for lab, _ in sums)
+        + " | Same headline |",
+        "|---|" + "---|" * (len(sums) + 1),
+    ]
+    for i, rec0 in enumerate(runs[0][1]["records"]):
+        cells, heads = [], set()
+        for _, run in runs:
+            r = run["records"][i]
+            if r["mode"] == "error":
+                out = "error"
+            elif r["mode"] == "evidence_only":
+                out = "evidence only"
+            else:
+                out = ("cited" if r["cited"] else "no claims") + (", abstained"
+                                                                  if r.get("abstained") else "")
+            tools = f", agent {r.get('agent_tool_calls', 0)} calls" if r.get("used_agent_loop") \
+                else ""
+            cells.append(f"{out}, {r.get('claims_final', 0)}, "
+                         f"{up(r['total_ms'] / 1000, 1)} s{tools}")
+            heads.add(r.get("headline", ""))
+        lines.append(f"| `{rec0['path']}:{rec0['lines'][0]}` | " + " | ".join(cells)
+                     + f" | {'yes' if len(heads) == 1 else 'no'} |")
+    return "\n".join(lines) + "\n"

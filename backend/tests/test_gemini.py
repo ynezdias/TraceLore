@@ -163,7 +163,9 @@ def test_agent_loop_round_trips_function_calls_and_thought_signatures(make_repo,
     names = {f.name for f in first_cfg.tools[0].function_declarations}
     assert "get_issue" in names
     mode = first_cfg.tool_config.function_calling_config.mode
-    assert mode == types.FunctionCallingConfigMode.AUTO
+    assert mode == types.FunctionCallingConfigMode.ANY        # the first turn must call a tool
+    later = fake.calls[1]["config"].tool_config.function_calling_config.mode
+    assert later == types.FunctionCallingConfigMode.AUTO
 
     history = fake.calls[1]["contents"]
     model_turn, tool_turn = history[1], history[2]

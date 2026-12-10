@@ -7,7 +7,15 @@ import httpx2
 import pytest
 
 from tests.test_github import FakeGitHub
-from tracelore.agent.loop import Budget, assess_gaps, run_agent
+from tracelore.agent.loop import (
+    CONCRETE_GAPS,
+    Budget,
+    Gap,
+    assess_gaps,
+    needs_agent,
+    revert_reason,
+    run_agent,
+)
 from tracelore.agent.prompts import render_evidence
 from tracelore.agent.schema import SYNTHESIS_SCHEMA, VERIFIER_SCHEMA
 from tracelore.agent.tools import ToolBox
@@ -160,6 +168,70 @@ def test_assess_gaps(make_repo, tmp_path):
     latest = find_origin(r.root, "client.py", 2, 2)
     kinds = [g.kind for g in assess_gaps(r.root, latest, gather_evidence(r.root, latest, gh))]
     assert kinds == ["no_pr", "revert"]
+
+
+def test_revert_with_a_stated_reason_is_not_a_gap(make_repo, tmp_path):
+    r = make_repo()
+    r._git("remote", "add", "origin", "https://github.com/a/b.git")
+    r.commit({"client.py": CODE}, "Add retry")
+    bump = r.commit({"client.py": CODE.replace("3", "5")}, "Raise retries")
+    r.commit({"client.py": CODE}, f"Revert \"Raise retries\"\n\nThis reverts commit {bump}.\n\n"
+                                  "Five retries hid real outages from the on-call alerts.\n\n"
+                                  "Signed-off-by: Ada <ada@example.com>")
+    gh = FakeGitHub({}).client(tmp_path)
+    latest = find_origin(r.root, "client.py", 2, 2)
+    kinds = [g.kind for g in assess_gaps(r.root, latest, gather_evidence(r.root, latest, gh))]
+    assert kinds == ["no_pr"]
+    assert revert_reason(f"Revert x\n\nThis reverts commit {bump}.\n\nSigned-off-by: A <a@b>") == ""
+
+
+def test_only_concrete_gaps_start_the_agent():
+    assert not needs_agent([Gap("question", "q"), Gap("dubious_link", "d")])
+    assert needs_agent([Gap("question", "q"), Gap("reference", "#6")])
+    assert all(needs_agent([Gap(k, "")]) for k in CONCRETE_GAPS)
+
+
+def test_block_change_without_a_pr_is_a_gap(make_repo, tmp_path):
+    r = make_repo()
+    r._git("remote", "add", "origin", "https://github.com/a/b.git")
+    r.commit({"app.py": "def f(x):\n    if x:\n        a()\n    b()\n"}, "Add f (#3)")
+    r.commit({"app.py": "def f(x):\n    if x:\n        a()\n        b()\n"}, "Only call b if x")
+    gh = FakeGitHub({}).client(tmp_path)
+    origin = find_origin(r.root, "app.py", 4, 4)
+    assert origin.structural
+    gaps = assess_gaps(r.root, origin, gather_evidence(r.root, origin, gh))
+    assert [g.kind for g in gaps].count("no_pr") == 2
+    assert any("block change" in g.text for g in gaps)
+
+
+def test_question_alone_does_not_run_the_agent(make_repo, tmp_path):
+    r, sha, gh = _documented_repo(make_repo, tmp_path)
+
+    def handler(params):
+        assert not params.get("tools"), "agent should not run: only a question gap"
+        if schema_of(params) == SYNTHESIS_SCHEMA:
+            return json_response({"summary": "Retries were added for S3 timeouts.",
+                                  "rationale_documented": True, "limitations": [],
+                                  "claims": [{"text": "Retries were added for S3 timeouts.",
+                                              "source_ids": ["pr:7"], "support": "direct"}]})
+        return json_response({"verdicts": [{"claim": 0, "verdict": "supported", "reason": ""}],
+                              "summary_supported": True})
+
+    result = investigate(r.root, "client.py", 2, 2, llm=ScriptedLLM(handler=handler), github=gh,
+                         options=Options(question="Why three retries?"))
+    assert result.gaps and not result.agent and result.metrics["gap_kinds"] == ["question"]
+    assert any("No concrete gap" in s.summary for s in result.steps)
+
+
+def test_agent_first_turn_must_call_a_tool(make_repo, tmp_path):
+    r, sha, gh = _documented_repo(make_repo, tmp_path)
+    llm = ScriptedLLM([tool_response([("get_issue", {"number": 5})]),
+                       text_response("CLOSED: #5 - read it")])
+    run = run_agent(llm=llm, model="m", toolbox=ToolBox(r.root, "a/b", gh, []), context="c",
+                    gaps=[Gap("reference", "#5")], budget=Budget(), emit=lambda *a: None)
+    assert run.tool_calls == 1 and run.stop == "done"
+    assert llm.requests[0]["tool_choice"] == {"type": "any"}
+    assert "tool_choice" not in llm.requests[1]
 
 
 def test_agent_loop_stops_at_tool_budget_and_reports_open_gaps(make_repo):

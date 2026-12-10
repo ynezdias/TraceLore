@@ -79,8 +79,24 @@ tracelore bench live ../eval/live/flask_lines.txt --repo ~/flask --rev 49943b5a9
 Runs the full pipeline with the configured model on real lines and writes
 `eval/live/live-<timestamp>.json` and `.md`: cited answers, abstentions, model failures
 (evidence-only answers and errors, counted, never dropped), fallbacks and which model answered,
-latency p50/p95, median time per stage, tokens (thinking separately) and cost. It does not score
+latency p50/p95, median time per stage, tokens (thinking separately) and cost. Each record keeps
+the answer's claims, removed claims and the excerpts the claims cite. It does not score origin
 correctness; that is what the labeled benchmark is for.
+
+```bash
+tracelore bench live ../eval/live/flask_lines.txt --repo ~/flask --rev 49943b5a94 --no-agent
+tracelore bench judge-live ../eval/live/live-A.json ../eval/live/live-B.json \
+    --judge-model gemini-3.8-flash          # eval/results/judge_check.csv + judge_summary.json
+tracelore bench compare ../eval/live/live-A.json ../eval/live/live-B.json
+```
+
+`--no-agent` is the agent ablation. `judge-live` asks a judge model whether each final claim is
+supported by its cited excerpts; the judge must differ from every model that answered in the run
+and runs without fallbacks (a fallback could land on an answer model). `judge_check.csv` has the
+claim, the cited excerpts, the verdict and an empty `human` column for spot checks; rerunning keeps
+verdicts and human labels and only retries failed judgments. `compare` puts runs over the same
+lines side by side: answers, claims, citation precision, latency and cost, then line by line.
+Shares round down; times and costs round up.
 
 ## Labeling questions
 

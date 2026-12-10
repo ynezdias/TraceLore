@@ -497,9 +497,11 @@ def bench_live(
     out: Path = typer.Option(Path("../eval/live"), help="Where to write the run JSON and table"),
     max_rpm: float = typer.Option(0, "--max-rpm", help="At most this many live model calls "
                                                       "per minute (free tiers); 0 = no limit"),
+    no_agent: bool = typer.Option(False, "--no-agent", help="Ablation: never run the agent"),
 ) -> None:
     """Live reliability run on real lines (no gold labels): cited-answer rate, failures,
-    fallbacks, latency, tokens. Nothing is scored for correctness."""
+    fallbacks, latency, tokens. Nothing is scored for correctness here; `bench judge-live`
+    scores citation precision afterwards, `bench compare` compares two runs."""
     from tracelore.evaluation.live import live_markdown, load_targets, run_live, summarize
     from tracelore.git_engine.git import run_git
     from tracelore.github.linking import repo_slug
@@ -522,7 +524,8 @@ def bench_live(
     targets = load_targets(lines)
     console.print(f"Live run: {len(targets)} lines of {url} at {rev_sha[:10]}; answers "
                   f"{models.model}, verifier {models.verifier_model}, fallbacks "
-                  f"{', '.join(models.fallbacks) or 'none'}")
+                  f"{', '.join(models.fallbacks) or 'none'}"
+                  + ("; agent OFF (ablation)" if no_agent else ""))
 
     def show(rec) -> None:
         log_metrics(rec)
@@ -538,20 +541,120 @@ def bench_live(
         console.print(f"  {where:<40} {status}")
 
     records = run_live(repo, rev_sha, targets, llm=llm, github=GitHubClient.from_env(),
-                       repo_url=url, on_record=show)
+                       repo_url=url, use_agent=not no_agent, on_record=show)
     summary = summarize(records)
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
     out.mkdir(parents=True, exist_ok=True)
     versions = models.as_versions()
     (out / f"live-{stamp}.json").write_text(json.dumps(
         {"created_at": stamp, "repo": url, "rev": rev_sha, "max_rpm": max_rpm,
-         "versions": versions, "summary": summary, "records": records}, indent=2),
+         "use_agent": not no_agent, "lines_file": str(lines), "versions": versions,
+         "summary": summary, "records": records}, indent=2),
         encoding="utf-8")
     md = live_markdown(summary, records, versions=versions, repo=url, rev=rev_sha,
                        created_at=stamp, max_rpm=max_rpm)
     (out / f"live-{stamp}.md").write_text(md, encoding="utf-8")
     console.print(md, markup=False)
     console.print(f"[dim]Saved {out / f'live-{stamp}.json'}[/dim]")
+
+
+@bench.command("judge-live")
+def bench_judge_live(
+    runs: list[Path] = typer.Argument(..., exists=True, dir_okay=False,
+                                      help="live-*.json files from `bench live`"),
+    judge_model: str = typer.Option("", "--judge-model",
+                                    help="Judge model; must differ from every answer model "
+                                         "(default TRACELORE_JUDGE_MODEL)"),
+    out: Path = typer.Option(Path("../eval/results/judge_check.csv"),
+                             help="CSV of claim, cited excerpt, verdict and an empty human "
+                                  "column; rerunning keeps verdicts and human labels"),
+    max_rpm: float = typer.Option(0, "--max-rpm", help="Judge calls per minute; 0 = no limit"),
+) -> None:
+    """Citation precision on live runs: a judge model (not the one that answered, and with no
+    fallback, so it can't become one) checks each final claim against its cited excerpts."""
+    from dataclasses import replace
+
+    from tracelore.evaluation.live import (
+        floor_pct,
+        judge_live,
+        judge_summary,
+        read_judge_csv,
+        write_judge_csv,
+    )
+    from tracelore.llm import RateLimitedLLM, make_llm, model_config
+
+    models = model_config()
+    if models.provider in ("fake", "none"):
+        console.print("[red]error:[/red] judging needs GEMINI_API_KEY or ANTHROPIC_API_KEY.")
+        raise typer.Exit(1)
+    judge_name = judge_model or models.judge_model
+    llm = make_llm(replace(models, fallbacks=()))
+    if max_rpm > 0:
+        llm = RateLimitedLLM(llm, max_rpm)
+    previous = read_judge_csv(out)
+    ids = {r.stem for r in runs}
+    rows = [r for r in previous if r["run"] not in ids]     # other runs' rows stay as they are
+    summaries: dict[str, Any] = {}
+    for run_path in runs:
+        run = json.loads(run_path.read_text(encoding="utf-8"))
+        try:
+            got = judge_live(run_path.stem, run["records"], judge_llm=llm,
+                             judge_model=judge_name, effort=models.thinking.get("judge", "medium"),
+                             previous=[r for r in previous if r["run"] == run_path.stem])
+        except ValueError as exc:
+            raise typer.BadParameter(str(exc)) from exc
+        rows += got
+        summaries[run_path.stem] = {"judge_model": judge_name,
+                                    **judge_summary(got, run["records"])}
+        s = summaries[run_path.stem]
+        console.print(f"{run_path.stem}: {s['supported']}/{s['claims_judged']} claims supported "
+                      f"({floor_pct(s['citation_precision'])}), {s['partial']} partial, "
+                      f"{s['unsupported']} unsupported, {s['claims_not_judged']} not judged; "
+                      f"claims removed {s['claims_removed']} over {s['written_answers']} answers; "
+                      f"abstained {s['abstained']}/{s['written_answers']}", markup=False)
+    write_judge_csv(out, rows)
+    summary_path = out.with_name("judge_summary.json")
+    old = json.loads(summary_path.read_text(encoding="utf-8")) if summary_path.exists() else {}
+    summary_path.write_text(json.dumps({**old, **summaries}, indent=2), encoding="utf-8")
+    console.print(f"[dim]Saved {out} and {summary_path}[/dim]")
+
+
+@bench.command("compare")
+def bench_compare(
+    runs: list[Path] = typer.Argument(..., exists=True, dir_okay=False,
+                                      help="Two or more live-*.json runs over the same lines"),
+    labels: str = typer.Option("", help="Comma-separated labels (default: full / no agent "
+                                        "from each run's use_agent)"),
+    judged: Path = typer.Option(Path("../eval/results/judge_summary.json"),
+                                help="judge-live summary, for citation precision"),
+    out: Path = typer.Option(None, help="Markdown file (default ../eval/live/ablation-A-vs-B.md)"),
+) -> None:
+    """Compare live runs over the same lines (e.g. full vs --no-agent): answers, claims,
+    citation precision, latency and cost, then line by line."""
+    from tracelore.evaluation.live import compare_markdown
+
+    data = [json.loads(r.read_text(encoding="utf-8")) for r in runs]
+    names = [x.strip() for x in labels.split(",")] if labels else [
+        ("full" if d.get("use_agent", True) else "no agent") + f" ({r.stem})"
+        for r, d in zip(runs, data, strict=True)]
+    if len(names) != len(runs):
+        raise typer.BadParameter("give one label per run")
+    summaries = json.loads(judged.read_text(encoding="utf-8")) if judged.exists() else {}
+    precision = {n: summaries[r.stem] for n, r in zip(names, runs, strict=True)
+                 if r.stem in summaries}
+    try:
+        md = compare_markdown(list(zip(names, data, strict=True)), precision)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    head = (f"# Ablation: {' vs '.join(names)}\n\n"
+            f"Same lines, same revision ({data[0]['repo']} at `{data[0]['rev'][:10]}`), run one "
+            f"after the other. Model answers vary between runs, and fallbacks and quota "
+            f"failures differ per run, so small differences are noise. Percentages round down; "
+            f"times and costs round up.\n\n")
+    out = out or Path("../eval/live") / f"ablation-{runs[0].stem}-vs-{runs[1].stem}.md"
+    out.write_text(head + md, encoding="utf-8")
+    console.print(head + md, markup=False)
+    console.print(f"[dim]Saved {out}[/dim]")
 
 
 @bench.command("new")

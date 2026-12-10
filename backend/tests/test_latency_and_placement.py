@@ -107,8 +107,10 @@ class _SlowAgentLLM:
                               "summary_supported": True})
 
 
-def test_agent_over_budget_is_stopped_and_synthesis_still_runs(make_repo, tmp_path):
+def test_agent_over_budget_is_stopped_and_synthesis_still_runs(make_repo, tmp_path, monkeypatch):
     r, sha, gh = _documented_repo(make_repo, tmp_path)
+    monkeypatch.setattr("tracelore.investigation.assess_gaps",
+                        lambda *a: [Gap("reference", "pr:7 mentions #6, not looked at")])
     llm = _SlowAgentLLM()
     opts = Options(question="Why three retries and not five?", budget=Budget(max_seconds=20))
     result = investigate(r.root, "client.py", 2, 2, llm=llm, github=gh, options=opts)
