@@ -38,8 +38,23 @@ GitHub traffic, agent use, claim counts and confidence.
 
 ```bash
 cd backend
-tracelore eval-synthetic        # writes eval/synthetic/results.md and results.json
+tracelore eval-synthetic                              # eval/synthetic/results.md and .json
+tracelore eval-synthetic --classifier-rev 26b922d     # same cases, v1 classifier:
+                                                      #   eval/synthetic/classifier-26b922d/
+tracelore eval-synthetic --split heldout              # print one split, publish nothing
 ```
+
+**Versions and splits.** `eval/synthetic/v1/` is the first published run (v1 classifier,
+commit 26b922d), kept unchanged as the baseline. v2 changed two rules after v1 missed two dev
+cases: a trailing comma is forgiven only when the next code token in the file is a closing
+bracket (v1 also forgave a comma at the end of a diff hunk, so `TIMEOUT = 30,` in a "ruff
+format" commit was skipped), and in `.js/.ts/.jsx/.tsx` semicolon-only differences count as
+cosmetic. Both rules apply only when the commit looks like a formatter run (bot author or a
+formatting word in the message). The 28 **dev** cases are the ones v1 was measured on and v2 was
+fixed on, so v2's dev score is not an unbiased estimate. **Held-out** cases were written after
+the v2 fix was committed and are never used to change the classifier; they are reported
+separately. `--classifier-rev` loads `classify_commit` from an older commit, so v1 can be scored
+on the held-out cases too.
 
 Each case scripts a small git history where the gold commit is known by construction, then
 hides it the way real histories do: trailing whitespace, quote style, formatter line splits and

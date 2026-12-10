@@ -15,20 +15,29 @@ Three systems answer every case:
 
 No model and no network: the histories are generated, so the results are exact and repeatable
 (commit dates are fixed, so the SHAs are too).
+
+Splits: "dev" cases (the first 28) were written before the v2 classifier fix and motivated it;
+"heldout" cases were written after that fix and are never used to tune the classifier. Results are
+reported per split. `classifier_from_rev` runs the Origin Finder with the classifier as it was at
+an older commit (v1 is 26b922d), so v1 and v2 can be compared on the same cases.
 """
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import subprocess
+import sys
 import tempfile
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
 from tracelore.evaluation.origin_check import plain_blame_sha
+from tracelore.git_engine import origin as origin_module
 from tracelore.git_engine.git import GitError, parse_line_porcelain, run_git
 from tracelore.git_engine.origin import find_origin
 
@@ -44,6 +53,10 @@ CATEGORIES = {
     "move": "Renames and moves (gold: the origin)",
     "block_change": "Re-indented into a new block (gold: the origin of the text)",
     "control": "Controls: a real logic change (gold: that change)",
+}
+SPLITS = {
+    "dev": "Dev cases (written before the v2 fix; the fix was made on these)",
+    "heldout": "Held-out cases (written after the v2 fix; never used for tuning)",
 }
 
 
@@ -100,6 +113,7 @@ class Case:
     category: str
     description: str
     build: Callable[[SynthRepo], tuple[str, str, str]]   # -> (path, needle, gold sha)
+    split: str = "dev"
 
 
 @dataclass
@@ -107,6 +121,7 @@ class CaseResult:
     id: str
     category: str
     description: str
+    split: str
     path: str
     line: int
     gold: str
@@ -523,7 +538,8 @@ def run_case(case: Case, workdir: Path) -> CaseResult:
     r = SynthRepo(repo)
     path, needle, gold = case.build(r)
     line = _find_line(repo, path, needle)
-    result = CaseResult(case.id, case.category, case.description, path, line, gold, {}, {})
+    result = CaseResult(case.id, case.category, case.description, case.split, path, line, gold,
+                        {}, {})
     try:
         origin = find_origin(repo, path, line, line, include_history=False)
         result.predicted = {
@@ -548,17 +564,47 @@ def run_all(cases: list[Case] | None = None, workdir: Path | None = None) -> lis
         return [run_case(c, Path(d)) for c in cases]
 
 
-def summarize(results: list[CaseResult]) -> dict[str, Any]:
+@contextmanager
+def classifier_from_rev(rev: str, repo: Path | str = ".") -> Iterator[str]:
+    """Run the Origin Finder with `classify_commit` as it was at git revision `rev` of this
+    project (e.g. the v1 classifier). Yields the full SHA of `rev`."""
+    sha = run_git(repo, ["rev-parse", "--verify", f"{rev}^{{commit}}"]).strip()
+    source = run_git(repo, ["show", f"{sha}:backend/tracelore/git_engine/classifier.py"])
+    with tempfile.TemporaryDirectory(prefix="tracelore-classifier-") as d:
+        f = Path(d) / f"classifier_{sha[:10]}.py"
+        f.write_text(source, encoding="utf-8")
+        spec = importlib.util.spec_from_file_location(f.stem, f)
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[f.stem] = mod      # dataclasses need the module registered
+        try:
+            spec.loader.exec_module(mod)
+            saved = origin_module.classify_commit
+            origin_module.classify_commit = mod.classify_commit
+            try:
+                yield sha
+            finally:
+                origin_module.classify_commit = saved
+        finally:
+            sys.modules.pop(f.stem, None)
+
+
+def _by_category(results: list[CaseResult]) -> dict[str, dict[str, Any]]:
     by_cat: dict[str, dict[str, Any]] = {}
     for cat in [*CATEGORIES, "all"]:
         rows = [r for r in results if cat == "all" or r.category == cat]
-        if not rows:
-            continue
-        by_cat[cat] = {"cases": len(rows),
-                       **{s: sum(r.correct[s] for r in rows) for s in SYSTEMS}}
+        if rows:
+            by_cat[cat] = {"cases": len(rows),
+                           **{s: sum(r.correct[s] for r in rows) for s in SYSTEMS}}
+    return by_cat
+
+
+def summarize(results: list[CaseResult]) -> dict[str, Any]:
     ctl = [r for r in results if r.category == "control"]
     return {
-        "by_category": by_cat,
+        "by_category": _by_category(results),
+        "by_split": {sp: _by_category([r for r in results if r.split == sp])
+                     for sp in SPLITS if any(r.split == sp for r in results)},
         # Controls where TraceLore walked past the real change to an older commit.
         "tracelore_false_skips": [r.id for r in ctl if not r.correct["tracelore"]],
         "tracelore_missed": [r.id for r in results
@@ -567,32 +613,48 @@ def summarize(results: list[CaseResult]) -> dict[str, Any]:
     }
 
 
-def results_markdown(results: list[CaseResult], summary: dict[str, Any]) -> str:
-    def cell(n: int, total: int) -> str:
-        return f"{n}/{total} ({n / total:.0%})"
+def _pct(n: int, total: int) -> str:
+    """Percent rounded down, so a table never rounds a result up."""
+    return f"{n * 100 // total}%"
 
-    head = "| Category | Cases | " + " | ".join(SYSTEM_NAMES[s] for s in SYSTEMS) + " |"
+
+def category_table(by_cat: dict[str, dict[str, Any]]) -> list[str]:
+    def cell(n: int, total: int) -> str:
+        return f"{n}/{total} ({_pct(n, total)})"
+
+    lines = ["| Category | Cases | " + " | ".join(SYSTEM_NAMES[s] for s in SYSTEMS) + " |",
+             "|---|---|" + "---|" * len(SYSTEMS)]
+    for cat, row in by_cat.items():
+        label = "**All**" if cat == "all" else CATEGORIES[cat]
+        lines.append(f"| {label} | {row['cases']} | "
+                     + " | ".join(cell(row[s], row["cases"]) for s in SYSTEMS) + " |")
+    return lines
+
+
+def results_markdown(results: list[CaseResult], summary: dict[str, Any],
+                     classifier: str = "") -> str:
     lines = [
         "# Synthetic origin benchmark",
         "",
         "Scripted git histories where the gold origin is known by construction (see",
         "`backend/tracelore/evaluation/synthetic.py`). No model, no network; rerun with",
         "`tracelore eval-synthetic`. Controls make a real logic change, so skipping past it",
-        "is an error.",
-        "",
-        head,
-        "|---|---|" + "---|" * len(SYSTEMS),
+        "is an error. Percentages are rounded down.",
     ]
-    for cat, row in summary["by_category"].items():
-        label = "**All**" if cat == "all" else CATEGORIES[cat]
-        lines.append(f"| {label} | {row['cases']} | "
-                     + " | ".join(cell(row[s], row["cases"]) for s in SYSTEMS) + " |")
+    if classifier:
+        lines += ["", f"TraceLore classifier: {classifier}."]
+    splits = summary.get("by_split", {})
+    for sp, by_cat in splits.items():
+        lines += ["", f"## {SPLITS[sp]}", "", *category_table(by_cat)]
+    if len(splits) != 1:
+        lines += ["", "## All cases", "", *category_table(summary["by_category"])]
     mark = {True: "✓", False: "✗"}
-    lines += ["", "| Case | Category | What happened | " + " | ".join(SYSTEMS) + " |",
-              "|---|---|---|" + "---|" * len(SYSTEMS)]
+    lines += ["", "## Per case", "",
+              "| Case | Split | Category | What happened | " + " | ".join(SYSTEMS) + " |",
+              "|---|---|---|---|" + "---|" * len(SYSTEMS)]
     for r in results:
         cells = " | ".join(mark[r.correct[s]] for s in SYSTEMS)
-        lines.append(f"| `{r.id}` | {r.category} | {r.description} | {cells} |")
+        lines.append(f"| `{r.id}` | {r.split} | {r.category} | {r.description} | {cells} |")
     if summary["tracelore_false_skips"]:
         lines += ["", "TraceLore skipped a real change in: "
                   + ", ".join(f"`{c}`" for c in summary["tracelore_false_skips"]) + "."]
@@ -602,6 +664,7 @@ def results_markdown(results: list[CaseResult], summary: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def to_json(results: list[CaseResult], summary: dict[str, Any]) -> dict[str, Any]:
-    return {"systems": SYSTEM_NAMES, "categories": CATEGORIES, "summary": summary,
-            "cases": [asdict(r) for r in results]}
+def to_json(results: list[CaseResult], summary: dict[str, Any],
+            classifier: str = "") -> dict[str, Any]:
+    return {"systems": SYSTEM_NAMES, "categories": CATEGORIES, "splits": SPLITS,
+            "classifier": classifier, "summary": summary, "cases": [asdict(r) for r in results]}

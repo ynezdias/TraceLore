@@ -16,7 +16,7 @@ from pygments.token import Comment, String, Token
 from pygments.util import ClassNotFound
 
 from tracelore.git_engine.diff import FileChange, Hunk, commit_changes, find_change
-from tracelore.git_engine.git import run_git
+from tracelore.git_engine.git import GitError, run_git
 
 COSMETIC = "cosmetic"
 MEANINGFUL = "meaningful"
@@ -29,6 +29,9 @@ _FORMAT_MSG = re.compile(
 )
 # Languages where leading whitespace is syntax: re-indenting can change which block a line is in.
 INDENT_SENSITIVE = (".py", ".pyi", ".yml", ".yaml")
+# Languages where Prettier adds or drops statement-ending semicolons without changing behavior.
+SEMICOLON_OPTIONAL = (".js", ".jsx", ".ts", ".tsx")
+_CLOSERS = (")", "]", "}")
 _BOT_AUTHOR = re.compile(r"(\[bot\]|dependabot|renovate|pre-commit-ci|github-actions)", re.I)
 
 
@@ -85,10 +88,21 @@ def classify_commit(repo: Path | str, sha: str, path: str, lines: set[int]) -> V
     if all(_tokens_equal(h, path) for h in hunks):
         return Verdict(COSMETIC, "formatting-only change (same code tokens)", hints)
 
-    # Weak signal + lenient check: formatters add or remove trailing commas. Only trust that
-    # when the commit looks like a formatter run, since `x = 1,` vs `x = 1` can change meaning.
-    if hints and all(_tokens_equal(h, path, lenient=True) for h in hunks):
-        return Verdict(COSMETIC, "formatter change (only trailing commas differ)", hints)
+    # Weak signal + lenient check: formatters add or remove trailing commas before a closing
+    # bracket, and Prettier adds or drops semicolons in JS/TS. Only trust that when the commit
+    # looks like a formatter run: `x = 1,` vs `x = 1` makes a tuple, and a dropped semicolon can
+    # change meaning in JS (automatic semicolon insertion), so neither is safe on its own.
+    if hints:
+        semis = path.endswith(SEMICOLON_OPTIONAL)
+        old_path = change.old_path or path
+        new_text = _file_at(repo, sha, path)
+        old_text = _file_at(repo, f"{sha}^", old_path)
+        if all(_tokens_equal(h, path, lenient=True, semicolons=semis,
+                             after_old=_next_token(old_text, h.old_start, h.old_count, path),
+                             after_new=_next_token(new_text, h.new_start, h.new_count, path))
+               for h in hunks):
+            what = "trailing commas or semicolons" if semis else "trailing commas"
+            return Verdict(COSMETIC, f"formatter change (only {what} differ)", hints)
 
     return Verdict(MEANINGFUL, "code changed", hints)
 
@@ -161,26 +175,62 @@ def _whitespace_equal(h: Hunk) -> bool:
     return "".join("".join(h.removed).split()) == "".join("".join(h.added).split())
 
 
-def _tokens_equal(h: Hunk, path: str, lenient: bool = False) -> bool:
+def _tokens_equal(
+    h: Hunk,
+    path: str,
+    lenient: bool = False,
+    semicolons: bool = False,
+    after_old: str | None = None,
+    after_new: str | None = None,
+) -> bool:
+    """Same code tokens before and after. `lenient` forgives commas right before a closing
+    bracket; `after_old`/`after_new` are the first code token after the hunk in each version of
+    the file, so a comma whose bracket is on an unchanged line is still seen as trailing.
+    `semicolons` also forgives semicolons (JS/TS formatter runs)."""
     before = code_tokens("\n".join(h.removed), path)
     after = code_tokens("\n".join(h.added), path)
-    if lenient:
-        before, after = _drop_trailing_commas(before), _drop_trailing_commas(after)
     # Comment-only lines have no code tokens; don't call those cosmetic by default.
     if not before and not after:
         return False
+    if lenient:
+        before = _drop_trailing_commas(before, after_old)
+        after = _drop_trailing_commas(after, after_new)
+    if semicolons:
+        before = [t for t in before if t != ";"]
+        after = [t for t in after if t != ";"]
     return before == after
 
 
-def _drop_trailing_commas(tokens: list[str]) -> list[str]:
-    """Remove commas that come right before a closing bracket or at the end of the hunk."""
+def _drop_trailing_commas(tokens: list[str], following: str | None = None) -> list[str]:
+    """Remove commas that come right before a closing bracket. `following` is the token after
+    the last one (from outside the hunk); None means unknown, so a final comma is kept."""
     out = []
     for i, tok in enumerate(tokens):
-        nxt = tokens[i + 1] if i + 1 < len(tokens) else None
-        if tok == "," and (nxt is None or nxt in (")", "]", "}")):
+        nxt = tokens[i + 1] if i + 1 < len(tokens) else following
+        if tok == "," and nxt in _CLOSERS:
             continue
         out.append(tok)
     return out
+
+
+def _file_at(repo: Path | str, rev: str, path: str) -> str | None:
+    try:
+        return run_git(repo, ["show", f"{rev}:{path}"])
+    except GitError:
+        return None
+
+
+def _next_token(text: str | None, start: int, count: int, path: str) -> str | None:
+    """The first code token after a -U0 hunk side (`start`,`count`), or None at end of file.
+    With count 0, `start` is the line *before* the change."""
+    if text is None:
+        return None
+    rest = text.splitlines()[start if count == 0 else start - 1 + count:]
+    for i in range(0, len(rest), 20):           # tokenize a few lines at a time
+        toks = code_tokens("\n".join(rest[i:i + 20]), path)
+        if toks:
+            return toks[0]
+    return None
 
 
 def code_tokens(text: str, path: str) -> list[str]:

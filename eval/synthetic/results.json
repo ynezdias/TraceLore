@@ -11,6 +11,11 @@
     "block_change": "Re-indented into a new block (gold: the origin of the text)",
     "control": "Controls: a real logic change (gold: that change)"
   },
+  "splits": {
+    "dev": "Dev cases (written before the v2 fix; the fix was made on these)",
+    "heldout": "Held-out cases (written after the v2 fix; never used for tuning)"
+  },
+  "classifier": "this checkout",
   "summary": {
     "by_category": {
       "cosmetic": {
@@ -18,7 +23,7 @@
         "plain": 0,
         "strong": 3,
         "strong_irf": 4,
-        "tracelore": 10
+        "tracelore": 11
       },
       "move": {
         "cases": 5,
@@ -39,22 +44,57 @@
         "plain": 10,
         "strong": 10,
         "strong_irf": 10,
-        "tracelore": 10
+        "tracelore": 11
       },
       "all": {
         "cases": 28,
         "plain": 12,
         "strong": 17,
         "strong_irf": 18,
-        "tracelore": 26
+        "tracelore": 28
       }
     },
-    "tracelore_false_skips": [
-      "tuple_comma_format_msg"
-    ],
-    "tracelore_missed": [
-      "js_semicolons"
-    ],
+    "by_split": {
+      "dev": {
+        "cosmetic": {
+          "cases": 11,
+          "plain": 0,
+          "strong": 3,
+          "strong_irf": 4,
+          "tracelore": 11
+        },
+        "move": {
+          "cases": 5,
+          "plain": 2,
+          "strong": 3,
+          "strong_irf": 3,
+          "tracelore": 5
+        },
+        "block_change": {
+          "cases": 1,
+          "plain": 0,
+          "strong": 1,
+          "strong_irf": 1,
+          "tracelore": 1
+        },
+        "control": {
+          "cases": 11,
+          "plain": 10,
+          "strong": 10,
+          "strong_irf": 10,
+          "tracelore": 11
+        },
+        "all": {
+          "cases": 28,
+          "plain": 12,
+          "strong": 17,
+          "strong_irf": 18,
+          "tracelore": 28
+        }
+      }
+    },
+    "tracelore_false_skips": [],
+    "tracelore_missed": [],
     "errors": []
   },
   "cases": [
@@ -62,6 +102,7 @@
       "id": "trailing_whitespace",
       "category": "cosmetic",
       "description": "Trailing spaces added to the line",
+      "split": "dev",
       "path": "net.py",
       "line": 10,
       "gold": "e06896838f395a02472f8dc43b213c7027145698",
@@ -85,6 +126,7 @@
       "id": "quote_style",
       "category": "cosmetic",
       "description": "Double quotes changed to single quotes",
+      "split": "dev",
       "path": "net.py",
       "line": 13,
       "gold": "e06896838f395a02472f8dc43b213c7027145698",
@@ -108,6 +150,7 @@
       "id": "formatter_line_split",
       "category": "cosmetic",
       "description": "black splits the call over lines and adds a trailing comma",
+      "split": "dev",
       "path": "net.py",
       "line": 12,
       "gold": "e06896838f395a02472f8dc43b213c7027145698",
@@ -131,6 +174,7 @@
       "id": "formatter_line_join",
       "category": "cosmetic",
       "description": "A formatter joins a split call into one line",
+      "split": "dev",
       "path": "net.py",
       "line": 13,
       "gold": "feb587bdfd368dd6f8bb112cdbac6380f5433277",
@@ -154,6 +198,7 @@
       "id": "comment_added",
       "category": "cosmetic",
       "description": "A trailing comment added to the line",
+      "split": "dev",
       "path": "net.py",
       "line": 10,
       "gold": "e06896838f395a02472f8dc43b213c7027145698",
@@ -177,6 +222,7 @@
       "id": "js_reindent",
       "category": "cosmetic",
       "description": "JavaScript re-indented from 2 to 4 spaces",
+      "split": "dev",
       "path": "retry.js",
       "line": 6,
       "gold": "bce46493b74c12262807c67f6a84014c2d3677f1",
@@ -200,6 +246,7 @@
       "id": "js_semicolons",
       "category": "cosmetic",
       "description": "prettier adds semicolons (same behavior in JS)",
+      "split": "dev",
       "path": "retry.js",
       "line": 6,
       "gold": "118a51ebc51a1b1759345d1db1d56205d01702c5",
@@ -207,15 +254,15 @@
         "plain": "9777b40fe9ac95d866a9f0dab9c52a759d152c74",
         "strong": "9777b40fe9ac95d866a9f0dab9c52a759d152c74",
         "strong_irf": "9777b40fe9ac95d866a9f0dab9c52a759d152c74",
-        "tracelore": "9777b40fe9ac95d866a9f0dab9c52a759d152c74"
+        "tracelore": "118a51ebc51a1b1759345d1db1d56205d01702c5"
       },
       "correct": {
         "plain": false,
         "strong": false,
         "strong_irf": false,
-        "tracelore": false
+        "tracelore": true
       },
-      "tracelore_skipped": 0,
+      "tracelore_skipped": 1,
       "tracelore_structural": 0,
       "error": ""
     },
@@ -223,6 +270,7 @@
       "id": "bot_format",
       "category": "cosmetic",
       "description": "pre-commit-ci[bot] adds a trailing comma inside a call (message says nothing)",
+      "split": "dev",
       "path": "net.py",
       "line": 12,
       "gold": "cda1f398f8184f65035fb04d19c9ecc9c3ee52d5",
@@ -246,6 +294,7 @@
       "id": "py_reindent_formatter",
       "category": "cosmetic",
       "description": "Python re-indented from 2 to 4 spaces by black",
+      "split": "dev",
       "path": "net.py",
       "line": 10,
       "gold": "cc0d47b1235fce24dd21668c02bd65ed35caf026",
@@ -269,6 +318,7 @@
       "id": "ignore_revs_file",
       "category": "cosmetic",
       "description": "Line split by a commit listed in .git-blame-ignore-revs",
+      "split": "dev",
       "path": "net.py",
       "line": 11,
       "gold": "e06896838f395a02472f8dc43b213c7027145698",
@@ -292,6 +342,7 @@
       "id": "stacked_cosmetic",
       "category": "cosmetic",
       "description": "Quotes, then a comment, then a file move",
+      "split": "dev",
       "path": "client/net.py",
       "line": 13,
       "gold": "e06896838f395a02472f8dc43b213c7027145698",
@@ -315,6 +366,7 @@
       "id": "file_rename",
       "category": "move",
       "description": "File renamed (git mv)",
+      "split": "dev",
       "path": "http_client.py",
       "line": 10,
       "gold": "e06896838f395a02472f8dc43b213c7027145698",
@@ -338,6 +390,7 @@
       "id": "rename_and_edit",
       "category": "move",
       "description": "File renamed and edited in the same commit",
+      "split": "dev",
       "path": "http_client.py",
       "line": 10,
       "gold": "e06896838f395a02472f8dc43b213c7027145698",
@@ -361,6 +414,7 @@
       "id": "move_within_file",
       "category": "move",
       "description": "Function moved below another one",
+      "split": "dev",
       "path": "net.py",
       "line": 28,
       "gold": "e06896838f395a02472f8dc43b213c7027145698",
@@ -384,6 +438,7 @@
       "id": "move_to_other_file",
       "category": "move",
       "description": "Function moved into a new module",
+      "split": "dev",
       "path": "retrying.py",
       "line": 10,
       "gold": "e06896838f395a02472f8dc43b213c7027145698",
@@ -407,6 +462,7 @@
       "id": "rename_then_reformat",
       "category": "move",
       "description": "File renamed, then quotes changed",
+      "split": "dev",
       "path": "http_client.py",
       "line": 13,
       "gold": "e06896838f395a02472f8dc43b213c7027145698",
@@ -430,6 +486,7 @@
       "id": "wrap_in_block",
       "category": "block_change",
       "description": "Line re-indented into a new if-block",
+      "split": "dev",
       "path": "net.py",
       "line": 14,
       "gold": "e06896838f395a02472f8dc43b213c7027145698",
@@ -453,6 +510,7 @@
       "id": "constant_changed",
       "category": "control",
       "description": "Constant 30 -> 60",
+      "split": "dev",
       "path": "net.py",
       "line": 3,
       "gold": "fabafe85917ac4df38df383c3c755935e0bb34ef",
@@ -476,6 +534,7 @@
       "id": "constant_changed_format_msg",
       "category": "control",
       "description": "Constant 30 -> 60 in a commit titled 'Reformat with black'",
+      "split": "dev",
       "path": "net.py",
       "line": 3,
       "gold": "722d81969f38a071aa7d7135e71754eda73ac413",
@@ -499,6 +558,7 @@
       "id": "mixed_format_and_logic",
       "category": "control",
       "description": "One commit splits the call (formatting) and doubles the timeout",
+      "split": "dev",
       "path": "net.py",
       "line": 12,
       "gold": "547b877beded34d1713bb67bb886f30b7267c92c",
@@ -522,6 +582,7 @@
       "id": "tuple_comma",
       "category": "control",
       "description": "Trailing comma turns 30 into a tuple",
+      "split": "dev",
       "path": "net.py",
       "line": 3,
       "gold": "1759e0e188974b748424a5916f3a8d79ae9fd13f",
@@ -545,6 +606,7 @@
       "id": "tuple_comma_format_msg",
       "category": "control",
       "description": "Trailing comma turns 30 into a tuple, in a commit titled 'ruff format'",
+      "split": "dev",
       "path": "net.py",
       "line": 3,
       "gold": "605231794fbca638c1a8f59a2efa854c9d76b41c",
@@ -552,15 +614,15 @@
         "plain": "605231794fbca638c1a8f59a2efa854c9d76b41c",
         "strong": "605231794fbca638c1a8f59a2efa854c9d76b41c",
         "strong_irf": "605231794fbca638c1a8f59a2efa854c9d76b41c",
-        "tracelore": "e06896838f395a02472f8dc43b213c7027145698"
+        "tracelore": "605231794fbca638c1a8f59a2efa854c9d76b41c"
       },
       "correct": {
         "plain": true,
         "strong": true,
         "strong_irf": true,
-        "tracelore": false
+        "tracelore": true
       },
-      "tracelore_skipped": 1,
+      "tracelore_skipped": 0,
       "tracelore_structural": 0,
       "error": ""
     },
@@ -568,6 +630,7 @@
       "id": "string_content",
       "category": "control",
       "description": "String text changed, commit titled 'style: wording'",
+      "split": "dev",
       "path": "net.py",
       "line": 13,
       "gold": "2b2fe6853abc00da9a5f3c2197e95a45a918e8b7",
@@ -591,6 +654,7 @@
       "id": "operator_changed",
       "category": "control",
       "description": "range(retries) -> range(retries + 1)",
+      "split": "dev",
       "path": "net.py",
       "line": 8,
       "gold": "0dd82b31f3dbec6d02d31da9ab4478127cd137b1",
@@ -614,6 +678,7 @@
       "id": "comment_text_changed",
       "category": "control",
       "description": "A comment's wording changed (three -> five)",
+      "split": "dev",
       "path": "net.py",
       "line": 7,
       "gold": "80ba3c44f4eed2429c5a3c4e1934d2b1a93d85cd",
@@ -637,6 +702,7 @@
       "id": "js_operator",
       "category": "control",
       "description": "JavaScript > changed to >=",
+      "split": "dev",
       "path": "retry.js",
       "line": 6,
       "gold": "006a5dffb2c2f178ee86384faa597d5281057661",
@@ -660,6 +726,7 @@
       "id": "change_then_reformat",
       "category": "control",
       "description": "Wording changed, then quotes changed: the wording change is the answer",
+      "split": "dev",
       "path": "net.py",
       "line": 13,
       "gold": "02e0435a3ef80887264e392c08204ee5ef541591",
@@ -683,6 +750,7 @@
       "id": "change_then_move",
       "category": "control",
       "description": "Logic changed, then the file renamed: the logic change is the answer",
+      "split": "dev",
       "path": "http_client.py",
       "line": 8,
       "gold": "f381756f0405593d63861b537919e38bd7d150f8",

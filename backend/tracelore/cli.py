@@ -204,30 +204,46 @@ def eval_origin(
 def eval_synthetic(
     out: Path = typer.Option(Path("../eval/synthetic"), help="Where to write results.md/.json"),
     only: str = typer.Option("", help="Comma-separated case IDs (default: all)"),
+    split: str = typer.Option("", help="Only this split: dev or heldout (default: both)"),
+    classifier_rev: str = typer.Option(
+        "", help="Score TraceLore with the classifier from this git revision (v1: 26b922d). "
+                 "Results go to OUT/classifier-REV unless --out is given."),
 ) -> None:
     """Synthetic origin benchmark: scripted histories with known origins, plus logic-change
     controls, scored for plain git blame, git blame -w -M -C -C and TraceLore. No LLM."""
+    from contextlib import nullcontext
+
     from tracelore.evaluation.synthetic import (
         CASES,
+        SPLITS,
+        classifier_from_rev,
         results_markdown,
         run_all,
         summarize,
         to_json,
     )
 
+    if split and split not in SPLITS:
+        raise typer.BadParameter(f"--split must be one of: {', '.join(SPLITS)}")
     wanted = {c.strip() for c in only.split(",") if c.strip()}
-    cases = [c for c in CASES if not wanted or c.id in wanted]
+    cases = [c for c in CASES if (not wanted or c.id in wanted) and (not split or c.split == split)]
     if unknown := wanted - {c.id for c in cases}:
-        raise typer.BadParameter(f"unknown cases: {', '.join(sorted(unknown))}")
+        raise typer.BadParameter(f"unknown cases (or not in --split): {', '.join(sorted(unknown))}")
+    if classifier_rev and out == Path("../eval/synthetic"):
+        out = out / f"classifier-{classifier_rev}"
     console.print(f"Building {len(cases)} scripted histories...")
-    results = run_all(cases)
+    ctx = classifier_from_rev(classifier_rev) if classifier_rev else nullcontext("")
+    with ctx as sha:
+        results = run_all(cases)
+    label = (f"`classify_commit` as of {classifier_rev} ({sha[:7]})" if classifier_rev
+             else "this checkout")
     summary = summarize(results)
-    md = results_markdown(results, summary)
-    if not wanted:   # only a full run replaces the published table
+    md = results_markdown(results, summary, classifier=label)
+    if not wanted and not split:   # only a full run replaces the published table
         out.mkdir(parents=True, exist_ok=True)
         (out / "results.md").write_text(md, encoding="utf-8")
-        (out / "results.json").write_text(json.dumps(to_json(results, summary), indent=2),
-                                          encoding="utf-8")
+        (out / "results.json").write_text(
+            json.dumps(to_json(results, summary, classifier=label), indent=2), encoding="utf-8")
     console.print(md, markup=False)
     if summary["errors"]:
         console.print(f"[red]Errors in: {', '.join(summary['errors'])}[/red]")

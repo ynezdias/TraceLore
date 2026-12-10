@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from tracelore.git_engine.classifier import code_tokens
 from tracelore.git_engine.origin import find_origin
 
@@ -119,6 +121,46 @@ def test_trailing_comma_without_formatter_hint_is_meaningful(make_repo):
     r = make_repo()
     r.commit({"app.py": "x = 1\n"}, "Add x")
     change = r.commit({"app.py": "x = 1,\n"}, "Make x a tuple")
+    assert find_origin(r.root, "app.py", 1, 1).commit.sha == change
+
+
+def test_tuple_comma_in_a_formatter_commit_is_meaningful(make_repo):
+    # The comma ends the hunk but no bracket follows it in the file: it makes a tuple.
+    r = make_repo()
+    r.commit({"app.py": "x = 1\n\n\ndef f():\n    return x\n"}, "Add x")
+    change = r.commit({"app.py": "x = 1,\n\n\ndef f():\n    return x\n"}, "ruff format")
+    assert find_origin(r.root, "app.py", 1, 1).commit.sha == change
+
+
+def test_trailing_comma_before_bracket_on_unchanged_line_is_cosmetic(make_repo):
+    before = "ITEMS = [\n    'a',\n    'b'\n]\n"
+    r = make_repo()
+    origin = r.commit({"app.py": before}, "Add items")
+    r.commit({"app.py": before.replace("'b'\n", "'b',\n")}, "Run black")
+    assert find_origin(r.root, "app.py", 3, 3).commit.sha == origin
+
+
+JS_NO_SEMI = "export function f(a) {\n  const b = a + 1\n  return b\n}\n"
+JS_SEMI = "export function f(a) {\n  const b = a + 1;\n  return b;\n}\n"
+
+
+@pytest.mark.parametrize("name", ["app.js", "app.ts", "app.jsx", "app.tsx"])
+def test_prettier_semicolons_are_cosmetic_in_js_and_ts(make_repo, name):
+    r = make_repo()
+    origin = r.commit({name: JS_NO_SEMI}, "Add f")
+    r.commit({name: JS_SEMI}, "Run prettier")
+    assert find_origin(r.root, name, 2, 3).commit.sha == origin
+
+
+def test_semicolons_without_formatter_hint_or_outside_js_are_meaningful(make_repo):
+    r = make_repo()
+    r.commit({"app.js": JS_NO_SEMI}, "Add f")
+    change = r.commit({"app.js": JS_SEMI}, "Add semicolons")
+    assert find_origin(r.root, "app.js", 2, 2).commit.sha == change
+
+    r = make_repo()
+    r.commit({"app.py": "a = 1\nb = 2\n"}, "Add a, b")
+    change = r.commit({"app.py": "a = 1;\nb = 2;\n"}, "Run formatter")
     assert find_origin(r.root, "app.py", 1, 1).commit.sha == change
 
 
