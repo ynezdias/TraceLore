@@ -8,7 +8,7 @@ whole file and read the target line (v1 used `-L line,line`, which hides moves).
 
 TraceLore classifier: this checkout.
 
-## Dev cases (written before the v2 fix; the fix was made on these)
+## Dev cases (written before v2; v1 and v2 were tuned on these)
 
 | Category | Cases | git blame | git blame -w -M -C -C | git blame -w -M -C -C + ignore-revs file | TraceLore Origin Finder |
 |---|---|---|---|---|---|
@@ -18,25 +18,35 @@ TraceLore classifier: this checkout.
 | Controls: a real logic change (gold: that change) | 11 | 10/11 (90%) | 10/11 (90%) | 10/11 (90%) | 11/11 (100%) |
 | **All** | 28 | 12/28 (42%) | 18/28 (64%) | 19/28 (67%) | 28/28 (100%) |
 
-## Held-out cases (written after the v2 fix; never used for tuning)
+## v2 held-out cases (written after v2, never used to tune it; v3 was tuned on these)
 
 | Category | Cases | git blame | git blame -w -M -C -C | git blame -w -M -C -C + ignore-revs file | TraceLore Origin Finder |
 |---|---|---|---|---|---|
-| Cosmetic edits after the origin (gold: the origin) | 14 | 0/14 (0%) | 3/14 (21%) | 4/14 (28%) | 10/14 (71%) |
-| Renames and moves (gold: the origin) | 6 | 1/6 (16%) | 6/6 (100%) | 6/6 (100%) | 4/6 (66%) |
+| Cosmetic edits after the origin (gold: the origin) | 14 | 0/14 (0%) | 3/14 (21%) | 4/14 (28%) | 14/14 (100%) |
+| Renames and moves (gold: the origin) | 6 | 1/6 (16%) | 6/6 (100%) | 6/6 (100%) | 6/6 (100%) |
 | Re-indented into a new block (gold: the origin of the text) | 4 | 0/4 (0%) | 4/4 (100%) | 4/4 (100%) | 4/4 (100%) |
-| Controls: a real logic change (gold: that change) | 10 | 9/10 (90%) | 8/10 (80%) | 8/10 (80%) | 9/10 (90%) |
-| **All** | 34 | 10/34 (29%) | 21/34 (61%) | 22/34 (64%) | 27/34 (79%) |
+| Controls: a real logic change (gold: that change) | 10 | 9/10 (90%) | 8/10 (80%) | 8/10 (80%) | 10/10 (100%) |
+| **All** | 34 | 10/34 (29%) | 21/34 (61%) | 22/34 (64%) | 34/34 (100%) |
+
+## v3 held-out cases (written after v3; never used for tuning)
+
+| Category | Cases | git blame | git blame -w -M -C -C | git blame -w -M -C -C + ignore-revs file | TraceLore Origin Finder |
+|---|---|---|---|---|---|
+| Cosmetic edits after the origin (gold: the origin) | 15 | 1/15 (6%) | 3/15 (20%) | 3/15 (20%) | 11/15 (73%) |
+| Renames and moves (gold: the origin) | 8 | 1/8 (12%) | 7/8 (87%) | 7/8 (87%) | 8/8 (100%) |
+| Re-indented into a new block (gold: the origin of the text) | 4 | 0/4 (0%) | 4/4 (100%) | 4/4 (100%) | 4/4 (100%) |
+| Controls: a real logic change (gold: that change) | 11 | 11/11 (100%) | 8/11 (72%) | 8/11 (72%) | 10/11 (90%) |
+| **All** | 38 | 13/38 (34%) | 22/38 (57%) | 22/38 (57%) | 33/38 (86%) |
 
 ## All cases
 
 | Category | Cases | git blame | git blame -w -M -C -C | git blame -w -M -C -C + ignore-revs file | TraceLore Origin Finder |
 |---|---|---|---|---|---|
-| Cosmetic edits after the origin (gold: the origin) | 25 | 0/25 (0%) | 6/25 (24%) | 8/25 (32%) | 21/25 (84%) |
-| Renames and moves (gold: the origin) | 11 | 3/11 (27%) | 10/11 (90%) | 10/11 (90%) | 9/11 (81%) |
-| Re-indented into a new block (gold: the origin of the text) | 5 | 0/5 (0%) | 5/5 (100%) | 5/5 (100%) | 5/5 (100%) |
-| Controls: a real logic change (gold: that change) | 21 | 19/21 (90%) | 18/21 (85%) | 18/21 (85%) | 20/21 (95%) |
-| **All** | 62 | 22/62 (35%) | 39/62 (62%) | 41/62 (66%) | 55/62 (88%) |
+| Cosmetic edits after the origin (gold: the origin) | 40 | 1/40 (2%) | 9/40 (22%) | 11/40 (27%) | 36/40 (90%) |
+| Renames and moves (gold: the origin) | 19 | 4/19 (21%) | 17/19 (89%) | 17/19 (89%) | 19/19 (100%) |
+| Re-indented into a new block (gold: the origin of the text) | 9 | 0/9 (0%) | 9/9 (100%) | 9/9 (100%) | 9/9 (100%) |
+| Controls: a real logic change (gold: that change) | 32 | 30/32 (93%) | 26/32 (81%) | 26/32 (81%) | 31/32 (96%) |
+| **All** | 100 | 35/100 (35%) | 61/100 (61%) | 63/100 (63%) | 95/100 (95%) |
 
 ## Per case
 
@@ -70,41 +80,81 @@ TraceLore classifier: this checkout.
 | `js_operator` | dev | control | JavaScript > changed to >= | ✓ | ✓ | ✓ | ✓ |
 | `change_then_reformat` | dev | control | Wording changed, then quotes changed: the wording change is the answer | ✗ | ✗ | ✗ | ✓ |
 | `change_then_move` | dev | control | Logic changed, then the file renamed: the logic change is the answer | ✓ | ✓ | ✓ | ✓ |
-| `ts_semicolons_bot` | heldout | cosmetic | github-actions[bot] adds semicolons to TypeScript | ✗ | ✗ | ✗ | ✓ |
-| `tsx_trailing_comma` | heldout | cosmetic | prettier adds a trailing comma to an object literal in a .tsx file | ✗ | ✗ | ✗ | ✓ |
-| `black_explode_list` | heldout | cosmetic | black explodes a long list into one item per line | ✗ | ✗ | ✗ | ✓ |
-| `isort` | heldout | cosmetic | isort swaps two imports | ✗ | ✗ | ✗ | ✗ |
-| `gofmt_align` | heldout | cosmetic | gofmt aligns struct fields (Go) | ✗ | ✓ | ✓ | ✓ |
-| `redundant_parens` | heldout | cosmetic | ruff format removes redundant parentheses | ✗ | ✗ | ✗ | ✗ |
-| `implicit_concat` | heldout | cosmetic | Two adjacent string literals merged into one | ✗ | ✗ | ✗ | ✓ |
-| `hex_case` | heldout | cosmetic | ruff format lowercases a hex literal (0X -> 0x) | ✗ | ✗ | ✗ | ✗ |
-| `crlf_to_lf` | heldout | cosmetic | CRLF line endings normalized to LF | ✗ | ✓ | ✓ | ✓ |
-| `tabs_to_spaces` | heldout | cosmetic | Python tabs converted to spaces | ✗ | ✓ | ✓ | ✓ |
-| `prettier_quotes_semis` | heldout | cosmetic | prettier changes quotes and adds semicolons in one commit | ✗ | ✗ | ✗ | ✓ |
-| `black_split_condition` | heldout | cosmetic | black wraps a long if-condition in parentheses over lines | ✗ | ✗ | ✗ | ✗ |
-| `stacked_three` | heldout | cosmetic | Quotes, then a move into a package, then trailing spaces | ✗ | ✗ | ✗ | ✓ |
-| `ignore_revs_two` | heldout | cosmetic | Two cleanup commits (quotes, then a split), both in .git-blame-ignore-revs | ✗ | ✗ | ✓ | ✓ |
-| `move_to_package` | heldout | move | Function moved into a new package module | ✗ | ✓ | ✓ | ✓ |
-| `rename_dir` | heldout | move | Directory renamed (src -> lib) | ✓ | ✓ | ✓ | ✓ |
-| `copy_then_delete` | heldout | move | File copied in one commit, original deleted in the next | ✗ | ✓ | ✓ | ✗ |
-| `split_constants` | heldout | move | Constants split out into their own module | ✗ | ✓ | ✓ | ✓ |
-| `move_within_file_js` | heldout | move | JavaScript function moved below a longer helper | ✗ | ✓ | ✓ | ✗ |
-| `rename_heavy_edit` | heldout | move | File renamed and heavily edited (too different for git's rename detection) | ✗ | ✓ | ✓ | ✓ |
-| `wrap_in_try` | heldout | block_change | Line re-indented into a new try block | ✗ | ✓ | ✓ | ✓ |
-| `wrap_in_with` | heldout | block_change | Line re-indented into a new with block | ✗ | ✓ | ✓ | ✓ |
-| `into_class` | heldout | block_change | Module function moved into a class as a static method (re-indented) | ✗ | ✓ | ✓ | ✓ |
-| `js_wrap_in_if` | heldout | block_change | JavaScript line wrapped in a new if block | ✗ | ✓ | ✓ | ✓ |
-| `js_operator_in_prettier` | heldout | control | prettier commit also changes > to >= on the line | ✓ | ✓ | ✓ | ✓ |
-| `return_tuple` | heldout | control | Trailing comma makes a return value a tuple, commit titled 'Format code' | ✓ | ✓ | ✓ | ✓ |
-| `black_default_arg` | heldout | control | black-style split of a signature that also flips a default (False -> True) | ✓ | ✓ | ✓ | ✓ |
-| `ts_value_style` | heldout | control | TypeScript default 5000 -> 10000, commit titled 'style:' | ✓ | ✓ | ✓ | ✓ |
-| `go_constant` | heldout | control | Go constant 5 -> 10 minutes, commit titled 'gofmt' | ✓ | ✓ | ✓ | ✓ |
-| `bot_version_bump` | heldout | control | dependabot[bot] bumps a version string | ✓ | ✓ | ✓ | ✓ |
-| `comment_out` | heldout | control | A check commented out, commit titled 'Clean up' | ✓ | ✓ | ✓ | ✓ |
-| `dedent_format_msg` | heldout | control | A line dedented out of an if block (counts every item), commit titled 'Reformat' | ✓ | ✗ | ✗ | ✗ |
-| `negation` | heldout | control | 'and not self.strict' -> 'and self.strict' | ✓ | ✓ | ✓ | ✓ |
-| `change_then_black` | heldout | control | An item added to a long list, later exploded by black: the addition is the answer | ✗ | ✗ | ✗ | ✓ |
+| `ts_semicolons_bot` | v2_heldout | cosmetic | github-actions[bot] adds semicolons to TypeScript | ✗ | ✗ | ✗ | ✓ |
+| `tsx_trailing_comma` | v2_heldout | cosmetic | prettier adds a trailing comma to an object literal in a .tsx file | ✗ | ✗ | ✗ | ✓ |
+| `black_explode_list` | v2_heldout | cosmetic | black explodes a long list into one item per line | ✗ | ✗ | ✗ | ✓ |
+| `isort` | v2_heldout | cosmetic | isort swaps two imports | ✗ | ✗ | ✗ | ✓ |
+| `gofmt_align` | v2_heldout | cosmetic | gofmt aligns struct fields (Go) | ✗ | ✓ | ✓ | ✓ |
+| `redundant_parens` | v2_heldout | cosmetic | ruff format removes redundant parentheses | ✗ | ✗ | ✗ | ✓ |
+| `implicit_concat` | v2_heldout | cosmetic | Two adjacent string literals merged into one | ✗ | ✗ | ✗ | ✓ |
+| `hex_case` | v2_heldout | cosmetic | ruff format lowercases a hex literal (0X -> 0x) | ✗ | ✗ | ✗ | ✓ |
+| `crlf_to_lf` | v2_heldout | cosmetic | CRLF line endings normalized to LF | ✗ | ✓ | ✓ | ✓ |
+| `tabs_to_spaces` | v2_heldout | cosmetic | Python tabs converted to spaces | ✗ | ✓ | ✓ | ✓ |
+| `prettier_quotes_semis` | v2_heldout | cosmetic | prettier changes quotes and adds semicolons in one commit | ✗ | ✗ | ✗ | ✓ |
+| `black_split_condition` | v2_heldout | cosmetic | black wraps a long if-condition in parentheses over lines | ✗ | ✗ | ✗ | ✓ |
+| `stacked_three` | v2_heldout | cosmetic | Quotes, then a move into a package, then trailing spaces | ✗ | ✗ | ✗ | ✓ |
+| `ignore_revs_two` | v2_heldout | cosmetic | Two cleanup commits (quotes, then a split), both in .git-blame-ignore-revs | ✗ | ✗ | ✓ | ✓ |
+| `move_to_package` | v2_heldout | move | Function moved into a new package module | ✗ | ✓ | ✓ | ✓ |
+| `rename_dir` | v2_heldout | move | Directory renamed (src -> lib) | ✓ | ✓ | ✓ | ✓ |
+| `copy_then_delete` | v2_heldout | move | File copied in one commit, original deleted in the next | ✗ | ✓ | ✓ | ✓ |
+| `split_constants` | v2_heldout | move | Constants split out into their own module | ✗ | ✓ | ✓ | ✓ |
+| `move_within_file_js` | v2_heldout | move | JavaScript function moved below a longer helper | ✗ | ✓ | ✓ | ✓ |
+| `rename_heavy_edit` | v2_heldout | move | File renamed and heavily edited (too different for git's rename detection) | ✗ | ✓ | ✓ | ✓ |
+| `wrap_in_try` | v2_heldout | block_change | Line re-indented into a new try block | ✗ | ✓ | ✓ | ✓ |
+| `wrap_in_with` | v2_heldout | block_change | Line re-indented into a new with block | ✗ | ✓ | ✓ | ✓ |
+| `into_class` | v2_heldout | block_change | Module function moved into a class as a static method (re-indented) | ✗ | ✓ | ✓ | ✓ |
+| `js_wrap_in_if` | v2_heldout | block_change | JavaScript line wrapped in a new if block | ✗ | ✓ | ✓ | ✓ |
+| `js_operator_in_prettier` | v2_heldout | control | prettier commit also changes > to >= on the line | ✓ | ✓ | ✓ | ✓ |
+| `return_tuple` | v2_heldout | control | Trailing comma makes a return value a tuple, commit titled 'Format code' | ✓ | ✓ | ✓ | ✓ |
+| `black_default_arg` | v2_heldout | control | black-style split of a signature that also flips a default (False -> True) | ✓ | ✓ | ✓ | ✓ |
+| `ts_value_style` | v2_heldout | control | TypeScript default 5000 -> 10000, commit titled 'style:' | ✓ | ✓ | ✓ | ✓ |
+| `go_constant` | v2_heldout | control | Go constant 5 -> 10 minutes, commit titled 'gofmt' | ✓ | ✓ | ✓ | ✓ |
+| `bot_version_bump` | v2_heldout | control | dependabot[bot] bumps a version string | ✓ | ✓ | ✓ | ✓ |
+| `comment_out` | v2_heldout | control | A check commented out, commit titled 'Clean up' | ✓ | ✓ | ✓ | ✓ |
+| `dedent_format_msg` | v2_heldout | control | A line dedented out of an if block (counts every item), commit titled 'Reformat' | ✓ | ✗ | ✗ | ✓ |
+| `negation` | v2_heldout | control | 'and not self.strict' -> 'and self.strict' | ✓ | ✓ | ✓ | ✓ |
+| `change_then_black` | v2_heldout | control | An item added to a long list, later exploded by black: the addition is the answer | ✗ | ✗ | ✗ | ✓ |
+| `isort_reorder` | v3_heldout | cosmetic | isort reorders three plain imports | ✓ | ✓ | ✓ | ✓ |
+| `isort_merge` | v3_heldout | cosmetic | isort merges two from-imports of one module into one line | ✗ | ✗ | ✗ | ✗ |
+| `isort_section` | v3_heldout | cosmetic | isort moves a third-party import into its own section | ✗ | ✗ | ✗ | ✓ |
+| `isort_split_combined` | v3_heldout | cosmetic | isort splits `import json, logging, re` into one import per line | ✗ | ✗ | ✗ | ✗ |
+| `black_parens_return` | v3_heldout | cosmetic | black wraps a long return expression in parentheses over lines | ✗ | ✗ | ✗ | ✓ |
+| `black_parens_with` | v3_heldout | cosmetic | black wraps a long with statement's context managers in parentheses | ✗ | ✗ | ✗ | ✓ |
+| `magic_trailing_comma` | v3_heldout | cosmetic | ruff format explodes a call one argument per line with a trailing comma | ✗ | ✗ | ✗ | ✓ |
+| `docstring_quotes` | v3_heldout | cosmetic | Docstring quotes ''' -> """ | ✗ | ✗ | ✗ | ✓ |
+| `prettier_arrow_parens` | v3_heldout | cosmetic | prettier 2 adds parentheses around single arrow-function parameters | ✗ | ✗ | ✗ | ✗ |
+| `prettier_object_wrap` | v3_heldout | cosmetic | prettier wraps an object literal one property per line with a trailing comma | ✗ | ✗ | ✗ | ✓ |
+| `prettier_join` | v3_heldout | cosmetic | prettier joins a three-line method chain onto one line | ✗ | ✗ | ✗ | ✓ |
+| `gofmt_imports` | v3_heldout | cosmetic | gofmt sorts a Go import block | ✗ | ✗ | ✗ | ✗ |
+| `rustfmt` | v3_heldout | cosmetic | cargo fmt expands one-line Rust functions | ✗ | ✗ | ✗ | ✓ |
+| `yaml_reindent` | v3_heldout | cosmetic | YAML re-indented from 2 to 4 spaces by a formatter | ✗ | ✓ | ✓ | ✓ |
+| `rename_then_bot_whitespace` | v3_heldout | cosmetic | File moved into a package, then a bot strips trailing whitespace | ✗ | ✓ | ✓ | ✓ |
+| `function_to_new_module` | v3_heldout | move | A function and its constant moved into a new module | ✗ | ✓ | ✓ | ✓ |
+| `class_within_file` | v3_heldout | move | A class moved below a longer function in the same file | ✗ | ✓ | ✓ | ✓ |
+| `ts_function_across_files` | v3_heldout | move | A TypeScript function moved to another file | ✗ | ✓ | ✓ | ✓ |
+| `rename_then_move_within` | v3_heldout | move | A TypeScript file renamed, then its functions reordered | ✓ | ✓ | ✓ | ✓ |
+| `copy_then_delete_js` | v3_heldout | move | A JavaScript file copied into src/, the original deleted in the next commit | ✗ | ✓ | ✓ | ✓ |
+| `small_function_moved` | v3_heldout | move | A two-line function moved to another file (too short for git's -C) | ✗ | ✗ | ✗ | ✓ |
+| `copy_then_delete_function` | v3_heldout | move | A function copied into a new module, deleted from the old one in a later commit | ✗ | ✓ | ✓ | ✓ |
+| `go_func_across_files` | v3_heldout | move | A Go function moved to another file in the package | ✗ | ✓ | ✓ | ✓ |
+| `wrap_if_else` | v3_heldout | block_change | A return wrapped in a new if/else | ✗ | ✓ | ✓ | ✓ |
+| `wrap_in_localcontext` | v3_heldout | block_change | A line wrapped in a new `with localcontext()` block | ✗ | ✓ | ✓ | ✓ |
+| `ts_wrap_in_try` | v3_heldout | block_change | A TypeScript return wrapped in try/catch | ✗ | ✓ | ✓ | ✓ |
+| `wrap_in_main` | v3_heldout | block_change | Script code moved into a new main() function | ✗ | ✓ | ✓ | ✓ |
+| `dedent_reformat` | v3_heldout | control | A log call dedented out of an if block (now logs every code), commit 'Reformat' | ✓ | ✗ | ✗ | ✓ |
+| `indent_into_loop_reformat` | v3_heldout | control | `return applied` indented into the for loop (returns early), commit 'Reformat discounts' | ✓ | ✗ | ✗ | ✓ |
+| `isort_swaps_module` | v3_heldout | control | A 'Sort imports' commit that also swaps json for simplejson | ✓ | ✓ | ✓ | ✓ |
+| `black_parens_operator` | v3_heldout | control | A black-style split that also changes > to >= | ✓ | ✓ | ✓ | ✓ |
+| `prettier_string_change` | v3_heldout | control | A prettier commit that also changes 'USD' to "EUR" | ✓ | ✓ | ✓ | ✓ |
+| `move_and_change` | v3_heldout | control | A function moved to another file with toFixed(2) changed to toFixed(0) | ✓ | ✓ | ✓ | ✓ |
+| `cargo_fmt_value` | v3_heldout | control | A 'cargo fmt' commit that also changes a + b | ✓ | ✓ | ✓ | ✓ |
+| `swap_statements` | v3_heldout | control | Two statements swapped (the total now excludes gifts), commit 'Tidy finalize' | ✓ | ✗ | ✗ | ✗ |
+| `yaml_value_in_format` | v3_heldout | control | A YAML formatter commit that also changes the CI command | ✓ | ✓ | ✓ | ✓ |
+| `renovate_pin` | v3_heldout | control | renovate[bot] bumps a pinned dependency | ✓ | ✓ | ✓ | ✓ |
+| `decimal_places` | v3_heldout | control | Tax rounding 0.01 -> 0.1, commit titled 'style:' | ✓ | ✓ | ✓ | ✓ |
 
-TraceLore skipped a real change in: `dedent_format_msg`.
+TraceLore skipped a real change in: `swap_statements`.
 
-TraceLore missed the origin in: `isort`, `redundant_parens`, `hex_case`, `black_split_condition`, `copy_then_delete`, `move_within_file_js`.
+TraceLore missed the origin in: `isort_merge`, `isort_split_combined`, `prettier_arrow_parens`, `gofmt_imports`.
+
+Origin Finder time: 69.56 s over 100 cases (slowest case 1.404 s), rounded up; small scripted repos, so this mostly measures git process start-up.

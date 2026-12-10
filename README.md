@@ -15,9 +15,11 @@ select lines ─▶ Origin Finder ─▶ evidence (tiers 1-4) ─▶ gaps? ─�
                  git only          GitHub API, cached      rules     read-only tools   LLM        code + verifier
 ```
 
-1. **Origin Finder (deterministic).** `git blame -w -M -C -C` with `--ignore-revs`, repeated, walks
-   past formatting, rename, lint and bulk commits to the change that gave the lines their meaning.
-   Re-indents into a new block are reported as block changes, not skipped silently.
+1. **Origin Finder (deterministic).** `git blame -w -M -C -C` on the whole file with
+   `--ignore-revs`, repeated, walks past formatting, rename, move, lint and bulk commits to the
+   change that gave the lines their meaning. In Python, a statement with the same syntax tree
+   before and after a commit counts as unchanged. Re-indents into a new block are reported as
+   block changes, not skipped silently; a re-indent into or out of an existing block is a change.
 2. **Evidence (deterministic).** The origin commit is linked to its PR (commit-to-PR API, `(#N)`
    subjects, merge messages), then to line-anchored review comments and linked issues. A block
    change's PR is fetched too, with the issues its description references. Every item
@@ -152,8 +154,8 @@ None yet: the benchmark is still being labeled. How to label and run it:
 **Origin Finder on synthetic histories: [eval/synthetic/results.md](eval/synthetic/results.md)**
 (`tracelore eval-synthetic`, no model, no network). Scripted repositories where the right
 commit is known by construction: formatter runs, quote and comment changes, renames, moves
-across files, `.git-blame-ignore-revs`, bot commits, block changes, and 21 controls with a
-real logic change that must not be skipped (62 cases: 28 dev, 34 held-out; see Results).
+across files, `.git-blame-ignore-revs`, bot commits, block changes, and 32 controls with a
+real logic change that must not be skipped (100 cases in three splits; see Results).
 Scored against plain `git blame` and `git blame -w -M -C -C` on the whole file (with and without
 the ignore-revs file); the misses are listed too.
 
@@ -170,40 +172,78 @@ the file it comes from; nothing here is estimated.
 
 Scripted git histories with a known origin commit ([eval/synthetic/](eval/synthetic/),
 `tracelore eval-synthetic`). Controls make a real logic change, so skipping it is an error.
-**v1** is the classifier as first published (commit 26b922d); **v2** forgives a trailing comma
-only before a closing bracket and treats Prettier semicolon changes in JS/TS as cosmetic (both
-only in formatter-looking commits). The **dev** cases are the ones v2 was fixed on, so its dev
-score is optimistic; the **held-out** cases were written after the v2 fix was committed and run
-once, with no changes made because of them.
+**v1** is the classifier as first published (commit 26b922d); **v2** (e94eec2) forgives a
+trailing comma only before a closing bracket and treats Prettier semicolon changes in JS/TS as
+cosmetic (both only in formatter-looking commits); **v3** (8a0d921) blames whole files so git's
+move detection works, treats a Python statement with the same syntax tree as unchanged, follows
+import lines an import sorter moved, and calls a Python re-indent into or out of an existing
+block a logic change. The **dev** cases are the ones v2 was fixed on, so its dev score is
+optimistic. The **v2 held-out** cases were written after v2 was committed and run once with no
+changes made because of them; v3 was then built on them, so **v3's scores on them are
+optimistic too** (marked † below). The **v3 held-out** cases (table further down) were written
+and committed after v3, before v3 was run on them, and run once.
 
-| Case set | Cases | `git blame` | `git blame -w -M -C -C` | + ignore-revs file | TraceLore v1 | TraceLore v2 |
-|---|---|---|---|---|---|---|
-| v1 run as published ([v1/](eval/synthetic/v1/results.md)); blame baselines used `-L` | 28 | 12/28 (42%) | 17/28 (60%) | 18/28 (64%) | 26/28 (92%) | – |
-| Dev | 28 | 12/28 (42%) | 18/28 (64%) | 19/28 (67%) | 26/28 (92%) | 28/28 (100%) |
-| **Held-out** | 34 | 10/34 (29%) | 21/34 (61%) | 22/34 (64%) | 24/34 (70%) | 27/34 (79%) |
-| All | 62 | 22/62 (35%) | 39/62 (62%) | 41/62 (66%) | 50/62 (80%) | 55/62 (88%) |
+| Case set | Cases | `git blame` | `git blame -w -M -C -C` | + ignore-revs file | TraceLore v1 | TraceLore v2 | TraceLore v3 |
+|---|---|---|---|---|---|---|---|
+| v1 run as published ([v1/](eval/synthetic/v1/results.md)); blame baselines used `-L` | 28 | 12/28 (42%) | 17/28 (60%) | 18/28 (64%) | 26/28 (92%) | – | – |
+| Dev | 28 | 12/28 (42%) | 18/28 (64%) | 19/28 (67%) | 26/28 (92%) | 28/28 (100%) | 28/28 (100%)† |
+| **v2 held-out** | 34 | 10/34 (29%) | 21/34 (61%) | 22/34 (64%) | 24/34 (70%) | 27/34 (79%) | 34/34 (100%)† |
+| All | 62 | 22/62 (35%) | 39/62 (62%) | 41/62 (66%) | 50/62 (80%) | 55/62 (88%) | 62/62 (100%)† |
 
-Held-out by category:
+v2 held-out by category:
 
-| Category | Cases | `git blame` | `-w -M -C -C` | + ignore-revs file | TraceLore v1 | TraceLore v2 |
-|---|---|---|---|---|---|---|
-| Cosmetic edits | 14 | 0/14 (0%) | 3/14 (21%) | 4/14 (28%) | 8/14 (57%) | 10/14 (71%) |
-| Renames and moves | 6 | 1/6 (16%) | 6/6 (100%) | 6/6 (100%) | 4/6 (66%) | 4/6 (66%) |
-| Re-indented into a new block | 4 | 0/4 (0%) | 4/4 (100%) | 4/4 (100%) | 4/4 (100%) | 4/4 (100%) |
-| Controls (real logic change) | 10 | 9/10 (90%) | 8/10 (80%) | 8/10 (80%) | 8/10 (80%) | 9/10 (90%) |
+| Category | Cases | `git blame` | `-w -M -C -C` | + ignore-revs file | TraceLore v1 | TraceLore v2 | TraceLore v3 |
+|---|---|---|---|---|---|---|---|
+| Cosmetic edits | 14 | 0/14 (0%) | 3/14 (21%) | 4/14 (28%) | 8/14 (57%) | 10/14 (71%) | 14/14 (100%)† |
+| Renames and moves | 6 | 1/6 (16%) | 6/6 (100%) | 6/6 (100%) | 4/6 (66%) | 4/6 (66%) | 6/6 (100%)† |
+| Re-indented into a new block | 4 | 0/4 (0%) | 4/4 (100%) | 4/4 (100%) | 4/4 (100%) | 4/4 (100%) | 4/4 (100%)† |
+| Controls (real logic change) | 10 | 9/10 (90%) | 8/10 (80%) | 8/10 (80%) | 8/10 (80%) | 9/10 (90%) | 10/10 (100%)† |
+
+† v3 was built on these cases.
 
 - TraceLore v2's held-out misses: `isort` (imports reordered), `redundant_parens` and `hex_case`
   (ruff normalizations that change tokens), `black_split_condition` (black adds parentheses),
   `copy_then_delete` (a copy in one commit, the delete in the next), `move_within_file_js`, and
   one false skip, `dedent_format_msg` (a real re-indent out of an `if`, in a commit titled
   "Reformat").
-- On held-out **moves**, whole-file `git blame -w -M -C -C` beats TraceLore (6/6 vs 4/6).
-  TraceLore's own blame uses `-L`, which hides moves from git's copy detection; changing that
-  would be tuning on the held-out set, so it is left for a later version.
+- On v2 held-out **moves**, whole-file `git blame -w -M -C -C` beat TraceLore v2 (6/6 vs 4/6):
+  v2's own blame used `-L`, which hides moves from git's copy detection. v3 blames whole files.
 - The v1 table understated the blame baselines: blaming one line with `-L` hides moves from
   `-M`/`-C`. The baselines now blame the whole file; the v1 file is kept unchanged.
 - The held-out cases were written by the same author as the classifier fix, so they are less
   independent than cases written by someone else.
+
+**v3 held-out** (38 cases, [eval/synthetic/results.md](eval/synthetic/results.md); committed in
+00c0f24 before v3 was run on them, run once, nothing changed afterwards). v1 and v2 are the
+older Origin Finders run on the same cases (`--finder-rev`):
+
+| Category | Cases | `git blame` | `-w -M -C -C` | + ignore-revs file | TraceLore v1 | TraceLore v2 | TraceLore v3 |
+|---|---|---|---|---|---|---|---|
+| Cosmetic edits | 15 | 1/15 (6%) | 3/15 (20%) | 3/15 (20%) | 8/15 (53%) | 8/15 (53%) | 11/15 (73%) |
+| Renames and moves | 8 | 1/8 (12%) | 7/8 (87%) | 7/8 (87%) | 7/8 (87%) | 7/8 (87%) | 8/8 (100%) |
+| Re-indented into a new block | 4 | 0/4 (0%) | 4/4 (100%) | 4/4 (100%) | 4/4 (100%) | 4/4 (100%) | 4/4 (100%) |
+| Controls (real logic change) | 11 | 11/11 (100%) | 8/11 (72%) | 8/11 (72%) | 8/11 (72%) | 8/11 (72%) | 10/11 (90%) |
+| **All v3 held-out** | 38 | 13/38 (34%) | 22/38 (57%) | 22/38 (57%) | 27/38 (71%) | 27/38 (71%) | 33/38 (86%) |
+| All 100 cases (all splits) | 100 | 35/100 (35%) | 61/100 (61%) | 63/100 (63%) | 77/100 (77%) | 82/100 (82%) | 95/100 (95%) |
+
+- TraceLore v3's held-out misses: `isort_merge` (two from-imports merged into one line),
+  `isort_split_combined` (`import json, logging, re` split into three lines), `gofmt_imports`
+  (a Go import block sorted: v3's import rule doesn't recognize Go's quoted import lines) and
+  `prettier_arrow_parens` (parentheses added around arrow-function parameters; there is no
+  syntax-tree check outside Python). One false skip: `swap_statements`, two statements swapped
+  so a total is computed after gifts are removed. git's move detection (`-M`) follows the moved
+  line back to where it was written; v1, v2 and the strong blame baselines make the same mistake.
+- What v3 fixed here, from its skip reasons: the syntax-tree rule fixed both black-parentheses
+  cases, the import rule fixed `isort_section`, whole-file blame fixed
+  `copy_then_delete_function` (v3 with `-L` misses it), and the re-indent rule fixed both
+  re-indent controls (`dedent_reformat`, `indent_into_loop_reformat`), which v1 and v2 skipped.
+
+**Runtime.** Whole-file blame costs time on large files. With
+`tracelore bench origin-time` ([eval/results/origin_time.md](eval/results/origin_time.md)) on the
+15 live-run Flask lines (files of 179 to 1,686 lines), the median of 3 runs per line went from
+0.41 s (v2) to 1.12 s (v3), and the slowest line from 2.15 s to 5.83 s; all 15 origins were the
+same. Over the 100 scripted cases (tiny repositories, so mostly git
+start-up), the Origin Finder took 54.53 s (v1), 57.27 s (v2) and 69.56 s (v3) in total.
 
 ### 2. Live run on Flask (Gemini free tier, no gold labels)
 
@@ -243,12 +283,13 @@ tier would have charged.
 ### 3. Hand-verified Flask lines
 
 [eval/origin_cases.csv](eval/origin_cases.csv): three Flask lines whose origin commit was checked
-by hand (`tracelore eval-origin ../eval/origin_cases.csv`, no model).
+by hand (`tracelore eval-origin ../eval/origin_cases.csv`, no model). TraceLore is v3; v2
+(`--finder-rev e94eec2`) also gets 3/3.
 
 | Line | What hides the origin | `git blame` | `-w -M -C -C` | + ignore-revs file | TraceLore |
 |---|---|---|---|---|---|
-| `src/flask/app.py:1186-1187` @ 54e05a28 | ruff formatter split, a move, type-ignore comments | ✗ | ✗ | ✗ | ✓ `cf1641e5b` (4 commits skipped) |
-| `src/flask/app.py:1276-1277` @ 54e05a28 | ruff formatter split, type-ignore change | ✗ | ✗ | ✗ | ✓ `44ffe6c6d` (2 skipped) |
+| `src/flask/app.py:1186-1187` @ 54e05a28 | ruff formatter split, a move, type-ignore comments | ✗ | ✗ | ✗ | ✓ `cf1641e5b` (3 commits skipped; v2 skipped 4) |
+| `src/flask/app.py:1276-1277` @ 54e05a28 | ruff formatter split, type-ignore change | ✗ | ✗ | ✗ | ✓ `44ffe6c6d` (1 skipped; v2 skipped 2) |
 | `src/flask/sansio/app.py:639` @ 49943b5a | re-indented into an `if` block by a 2026 fix | ✗ | ✓ | ✓ | ✓ `3b31df81a` (block change e82db2ca3a reported) |
 | **Total** | | 0/3 | 1/3 | 1/3 | 3/3 |
 

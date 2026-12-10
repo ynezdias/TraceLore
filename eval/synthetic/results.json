@@ -12,46 +12,47 @@
     "control": "Controls: a real logic change (gold: that change)"
   },
   "splits": {
-    "dev": "Dev cases (written before the v2 fix; the fix was made on these)",
-    "heldout": "Held-out cases (written after the v2 fix; never used for tuning)"
+    "dev": "Dev cases (written before v2; v1 and v2 were tuned on these)",
+    "v2_heldout": "v2 held-out cases (written after v2, never used to tune it; v3 was tuned on these)",
+    "v3_heldout": "v3 held-out cases (written after v3; never used for tuning)"
   },
   "classifier": "this checkout",
   "summary": {
     "by_category": {
       "cosmetic": {
-        "cases": 25,
-        "plain": 0,
-        "strong": 6,
-        "strong_irf": 8,
-        "tracelore": 21
+        "cases": 40,
+        "plain": 1,
+        "strong": 9,
+        "strong_irf": 11,
+        "tracelore": 36
       },
       "move": {
-        "cases": 11,
-        "plain": 3,
-        "strong": 10,
-        "strong_irf": 10,
-        "tracelore": 9
+        "cases": 19,
+        "plain": 4,
+        "strong": 17,
+        "strong_irf": 17,
+        "tracelore": 19
       },
       "block_change": {
-        "cases": 5,
+        "cases": 9,
         "plain": 0,
-        "strong": 5,
-        "strong_irf": 5,
-        "tracelore": 5
+        "strong": 9,
+        "strong_irf": 9,
+        "tracelore": 9
       },
       "control": {
-        "cases": 21,
-        "plain": 19,
-        "strong": 18,
-        "strong_irf": 18,
-        "tracelore": 20
+        "cases": 32,
+        "plain": 30,
+        "strong": 26,
+        "strong_irf": 26,
+        "tracelore": 31
       },
       "all": {
-        "cases": 62,
-        "plain": 22,
-        "strong": 39,
-        "strong_irf": 41,
-        "tracelore": 55
+        "cases": 100,
+        "plain": 35,
+        "strong": 61,
+        "strong_irf": 63,
+        "tracelore": 95
       }
     },
     "by_split": {
@@ -92,20 +93,20 @@
           "tracelore": 28
         }
       },
-      "heldout": {
+      "v2_heldout": {
         "cosmetic": {
           "cases": 14,
           "plain": 0,
           "strong": 3,
           "strong_irf": 4,
-          "tracelore": 10
+          "tracelore": 14
         },
         "move": {
           "cases": 6,
           "plain": 1,
           "strong": 6,
           "strong_irf": 6,
-          "tracelore": 4
+          "tracelore": 6
         },
         "block_change": {
           "cases": 4,
@@ -119,29 +120,66 @@
           "plain": 9,
           "strong": 8,
           "strong_irf": 8,
-          "tracelore": 9
+          "tracelore": 10
         },
         "all": {
           "cases": 34,
           "plain": 10,
           "strong": 21,
           "strong_irf": 22,
-          "tracelore": 27
+          "tracelore": 34
+        }
+      },
+      "v3_heldout": {
+        "cosmetic": {
+          "cases": 15,
+          "plain": 1,
+          "strong": 3,
+          "strong_irf": 3,
+          "tracelore": 11
+        },
+        "move": {
+          "cases": 8,
+          "plain": 1,
+          "strong": 7,
+          "strong_irf": 7,
+          "tracelore": 8
+        },
+        "block_change": {
+          "cases": 4,
+          "plain": 0,
+          "strong": 4,
+          "strong_irf": 4,
+          "tracelore": 4
+        },
+        "control": {
+          "cases": 11,
+          "plain": 11,
+          "strong": 8,
+          "strong_irf": 8,
+          "tracelore": 10
+        },
+        "all": {
+          "cases": 38,
+          "plain": 13,
+          "strong": 22,
+          "strong_irf": 22,
+          "tracelore": 33
         }
       }
     },
     "tracelore_false_skips": [
-      "dedent_format_msg"
+      "swap_statements"
     ],
     "tracelore_missed": [
-      "isort",
-      "redundant_parens",
-      "hex_case",
-      "black_split_condition",
-      "copy_then_delete",
-      "move_within_file_js"
+      "isort_merge",
+      "isort_split_combined",
+      "prettier_arrow_parens",
+      "gofmt_imports"
     ],
-    "errors": []
+    "errors": [],
+    "tracelore_seconds": 69.56,
+    "tracelore_seconds_max": 1.404
   },
   "cases": [
     {
@@ -166,6 +204,7 @@
       },
       "tracelore_skipped": 1,
       "tracelore_structural": 0,
+      "tracelore_s": 1.1552470999995421,
       "error": ""
     },
     {
@@ -190,6 +229,7 @@
       },
       "tracelore_skipped": 1,
       "tracelore_structural": 0,
+      "tracelore_s": 1.0261071999993874,
       "error": ""
     },
     {
@@ -214,6 +254,7 @@
       },
       "tracelore_skipped": 1,
       "tracelore_structural": 0,
+      "tracelore_s": 0.9457148000001325,
       "error": ""
     },
     {
@@ -238,6 +279,7 @@
       },
       "tracelore_skipped": 1,
       "tracelore_structural": 0,
+      "tracelore_s": 0.9747417999969912,
       "error": ""
     },
     {
@@ -262,6 +304,7 @@
       },
       "tracelore_skipped": 1,
       "tracelore_structural": 0,
+      "tracelore_s": 0.9326536000007764,
       "error": ""
     },
     {
@@ -286,6 +329,7 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.3994719000002078,
       "error": ""
     },
     {
@@ -310,6 +354,7 @@
       },
       "tracelore_skipped": 1,
       "tracelore_structural": 0,
+      "tracelore_s": 0.8135230999978376,
       "error": ""
     },
     {
@@ -334,6 +379,7 @@
       },
       "tracelore_skipped": 1,
       "tracelore_structural": 0,
+      "tracelore_s": 0.9483308999988367,
       "error": ""
     },
     {
@@ -358,6 +404,7 @@
       },
       "tracelore_skipped": 1,
       "tracelore_structural": 0,
+      "tracelore_s": 0.9335776000007172,
       "error": ""
     },
     {
@@ -382,6 +429,7 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.4932697999975062,
       "error": ""
     },
     {
@@ -406,6 +454,7 @@
       },
       "tracelore_skipped": 2,
       "tracelore_structural": 0,
+      "tracelore_s": 1.385263299998769,
       "error": ""
     },
     {
@@ -430,6 +479,7 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.5185807000016212,
       "error": ""
     },
     {
@@ -454,6 +504,7 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.5135541000017838,
       "error": ""
     },
     {
@@ -478,6 +529,7 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.544702099999995,
       "error": ""
     },
     {
@@ -500,8 +552,9 @@
         "strong_irf": true,
         "tracelore": true
       },
-      "tracelore_skipped": 1,
+      "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.5808429999997315,
       "error": ""
     },
     {
@@ -526,6 +579,7 @@
       },
       "tracelore_skipped": 1,
       "tracelore_structural": 0,
+      "tracelore_s": 0.945804599999974,
       "error": ""
     },
     {
@@ -550,6 +604,7 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 1,
+      "tracelore_s": 0.9350492000012309,
       "error": ""
     },
     {
@@ -574,6 +629,7 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.4969420999987051,
       "error": ""
     },
     {
@@ -598,6 +654,7 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.6355215999974462,
       "error": ""
     },
     {
@@ -622,6 +679,7 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.6355915999993158,
       "error": ""
     },
     {
@@ -646,6 +704,7 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.514229799999157,
       "error": ""
     },
     {
@@ -670,6 +729,7 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.621773499999108,
       "error": ""
     },
     {
@@ -694,6 +754,7 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.6186435999989044,
       "error": ""
     },
     {
@@ -718,6 +779,7 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.5135614999999234,
       "error": ""
     },
     {
@@ -742,6 +804,7 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.3809499999988475,
       "error": ""
     },
     {
@@ -766,6 +829,7 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.39220019999993383,
       "error": ""
     },
     {
@@ -790,6 +854,7 @@
       },
       "tracelore_skipped": 1,
       "tracelore_structural": 0,
+      "tracelore_s": 0.9668186999988393,
       "error": ""
     },
     {
@@ -814,13 +879,14 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.4870018000001437,
       "error": ""
     },
     {
       "id": "ts_semicolons_bot",
       "category": "cosmetic",
       "description": "github-actions[bot] adds semicolons to TypeScript",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "clamp.ts",
       "line": 5,
       "gold": "b1b899bedec434f280b9ca5d5634aae55fd925af",
@@ -838,13 +904,14 @@
       },
       "tracelore_skipped": 1,
       "tracelore_structural": 0,
+      "tracelore_s": 0.9178900000006252,
       "error": ""
     },
     {
       "id": "tsx_trailing_comma",
       "category": "cosmetic",
       "description": "prettier adds a trailing comma to an object literal in a .tsx file",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "limits.tsx",
       "line": 10,
       "gold": "c1fcf2c13f24aa46d0e21c30491750e058c6d835",
@@ -862,13 +929,14 @@
       },
       "tracelore_skipped": 1,
       "tracelore_structural": 0,
+      "tracelore_s": 0.8223149000004923,
       "error": ""
     },
     {
       "id": "black_explode_list",
       "category": "cosmetic",
       "description": "black explodes a long list into one item per line",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "loader.py",
       "line": 8,
       "gold": "ae1636dce744c33f1558b5fa978e8fc7dfbc4282",
@@ -886,13 +954,14 @@
       },
       "tracelore_skipped": 1,
       "tracelore_structural": 0,
+      "tracelore_s": 0.9706055999995442,
       "error": ""
     },
     {
       "id": "isort",
       "category": "cosmetic",
       "description": "isort swaps two imports",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "loader.py",
       "line": 2,
       "gold": "276cf6ff08cde9cf8e05f293c4408b462a2a97ce",
@@ -900,23 +969,24 @@
         "plain": "05656dca9a753da74868272fe2db284944fd3cd3",
         "strong": "05656dca9a753da74868272fe2db284944fd3cd3",
         "strong_irf": "05656dca9a753da74868272fe2db284944fd3cd3",
-        "tracelore": "05656dca9a753da74868272fe2db284944fd3cd3"
+        "tracelore": "276cf6ff08cde9cf8e05f293c4408b462a2a97ce"
       },
       "correct": {
         "plain": false,
         "strong": false,
         "strong_irf": false,
-        "tracelore": false
+        "tracelore": true
       },
-      "tracelore_skipped": 0,
+      "tracelore_skipped": 1,
       "tracelore_structural": 0,
+      "tracelore_s": 0.9725276999997732,
       "error": ""
     },
     {
       "id": "gofmt_align",
       "category": "cosmetic",
       "description": "gofmt aligns struct fields (Go)",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "cache.go",
       "line": 8,
       "gold": "f4993a5cb04f1c49c59ac79a404a1ac2c499682e",
@@ -934,13 +1004,14 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.3758207000028051,
       "error": ""
     },
     {
       "id": "redundant_parens",
       "category": "cosmetic",
       "description": "ruff format removes redundant parentheses",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "loader.py",
       "line": 19,
       "gold": "c2695dba821779db016fcba054ca660ee7a3056e",
@@ -948,23 +1019,24 @@
         "plain": "f3c1143f4def1d95fb28054f2b0c3ebde51d50a1",
         "strong": "f3c1143f4def1d95fb28054f2b0c3ebde51d50a1",
         "strong_irf": "f3c1143f4def1d95fb28054f2b0c3ebde51d50a1",
-        "tracelore": "f3c1143f4def1d95fb28054f2b0c3ebde51d50a1"
+        "tracelore": "c2695dba821779db016fcba054ca660ee7a3056e"
       },
       "correct": {
         "plain": false,
         "strong": false,
         "strong_irf": false,
-        "tracelore": false
+        "tracelore": true
       },
-      "tracelore_skipped": 0,
+      "tracelore_skipped": 1,
       "tracelore_structural": 0,
+      "tracelore_s": 0.9529121000014129,
       "error": ""
     },
     {
       "id": "implicit_concat",
       "category": "cosmetic",
       "description": "Two adjacent string literals merged into one",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "loader.py",
       "line": 17,
       "gold": "de1345c57c3d160f6404ac03bdb964459ed5bd56",
@@ -982,13 +1054,14 @@
       },
       "tracelore_skipped": 1,
       "tracelore_structural": 0,
+      "tracelore_s": 0.9152463999998872,
       "error": ""
     },
     {
       "id": "hex_case",
       "category": "cosmetic",
       "description": "ruff format lowercases a hex literal (0X -> 0x)",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "loader.py",
       "line": 4,
       "gold": "097341f6ca8df958588825a50ce8c60647c5681a",
@@ -996,23 +1069,24 @@
         "plain": "5815424f62cc5ae09552e7d9e932777574b5dcc9",
         "strong": "5815424f62cc5ae09552e7d9e932777574b5dcc9",
         "strong_irf": "5815424f62cc5ae09552e7d9e932777574b5dcc9",
-        "tracelore": "5815424f62cc5ae09552e7d9e932777574b5dcc9"
+        "tracelore": "097341f6ca8df958588825a50ce8c60647c5681a"
       },
       "correct": {
         "plain": false,
         "strong": false,
         "strong_irf": false,
-        "tracelore": false
+        "tracelore": true
       },
-      "tracelore_skipped": 0,
+      "tracelore_skipped": 1,
       "tracelore_structural": 0,
+      "tracelore_s": 0.9566439999980503,
       "error": ""
     },
     {
       "id": "crlf_to_lf",
       "category": "cosmetic",
       "description": "CRLF line endings normalized to LF",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "loader.py",
       "line": 15,
       "gold": "4871e19f81c0755baff7825f9988497e25d73f39",
@@ -1030,13 +1104,14 @@
       },
       "tracelore_skipped": 1,
       "tracelore_structural": 0,
+      "tracelore_s": 0.9390815000006114,
       "error": ""
     },
     {
       "id": "tabs_to_spaces",
       "category": "cosmetic",
       "description": "Python tabs converted to spaces",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "loader.py",
       "line": 12,
       "gold": "f9ed63a56425d954509717a30015832165ca8949",
@@ -1052,15 +1127,16 @@
         "strong_irf": true,
         "tracelore": true
       },
-      "tracelore_skipped": 0,
-      "tracelore_structural": 1,
+      "tracelore_skipped": 1,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.9522402999973565,
       "error": ""
     },
     {
       "id": "prettier_quotes_semis",
       "category": "cosmetic",
       "description": "prettier changes quotes and adds semicolons in one commit",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "load.js",
       "line": 6,
       "gold": "2c04e04570341b14341dd3a7ec2162d458a7e3e7",
@@ -1078,13 +1154,14 @@
       },
       "tracelore_skipped": 1,
       "tracelore_structural": 0,
+      "tracelore_s": 0.810365900000761,
       "error": ""
     },
     {
       "id": "black_split_condition",
       "category": "cosmetic",
       "description": "black wraps a long if-condition in parentheses over lines",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "loader.py",
       "line": 18,
       "gold": "b933b73b486b18650c74c8972885dbbbe25dc22b",
@@ -1092,23 +1169,24 @@
         "plain": "412830f0ba805a9cfe877dd46ddb7626b01127d0",
         "strong": "412830f0ba805a9cfe877dd46ddb7626b01127d0",
         "strong_irf": "412830f0ba805a9cfe877dd46ddb7626b01127d0",
-        "tracelore": "412830f0ba805a9cfe877dd46ddb7626b01127d0"
+        "tracelore": "b933b73b486b18650c74c8972885dbbbe25dc22b"
       },
       "correct": {
         "plain": false,
         "strong": false,
         "strong_irf": false,
-        "tracelore": false
+        "tracelore": true
       },
-      "tracelore_skipped": 0,
+      "tracelore_skipped": 1,
       "tracelore_structural": 0,
+      "tracelore_s": 0.9731962000005296,
       "error": ""
     },
     {
       "id": "stacked_three",
       "category": "cosmetic",
       "description": "Quotes, then a move into a package, then trailing spaces",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "config/loader.py",
       "line": 17,
       "gold": "dc57a5107be92e8ec06edea7e29b42dd0ebf71a7",
@@ -1126,13 +1204,14 @@
       },
       "tracelore_skipped": 2,
       "tracelore_structural": 0,
+      "tracelore_s": 1.4036429000007047,
       "error": ""
     },
     {
       "id": "ignore_revs_two",
       "category": "cosmetic",
       "description": "Two cleanup commits (quotes, then a split), both in .git-blame-ignore-revs",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "loader.py",
       "line": 18,
       "gold": "dc57a5107be92e8ec06edea7e29b42dd0ebf71a7",
@@ -1150,13 +1229,14 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.5049453999999969,
       "error": ""
     },
     {
       "id": "move_to_package",
       "category": "move",
       "description": "Function moved into a new package module",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "text/slug.py",
       "line": 3,
       "gold": "dc57a5107be92e8ec06edea7e29b42dd0ebf71a7",
@@ -1172,15 +1252,16 @@
         "strong_irf": true,
         "tracelore": true
       },
-      "tracelore_skipped": 1,
+      "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.5175154999997176,
       "error": ""
     },
     {
       "id": "rename_dir",
       "category": "move",
       "description": "Directory renamed (src -> lib)",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "lib/app/loader.py",
       "line": 18,
       "gold": "e34737f7caeca95ea3701d83f7740b8a0f9d45ed",
@@ -1198,13 +1279,14 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.5382090999992215,
       "error": ""
     },
     {
       "id": "copy_then_delete",
       "category": "move",
       "description": "File copied in one commit, original deleted in the next",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "pkg/loader.py",
       "line": 15,
       "gold": "dc57a5107be92e8ec06edea7e29b42dd0ebf71a7",
@@ -1212,23 +1294,24 @@
         "plain": "d959aea3e979e569958afef67905a792f944ccf7",
         "strong": "dc57a5107be92e8ec06edea7e29b42dd0ebf71a7",
         "strong_irf": "dc57a5107be92e8ec06edea7e29b42dd0ebf71a7",
-        "tracelore": "d959aea3e979e569958afef67905a792f944ccf7"
+        "tracelore": "dc57a5107be92e8ec06edea7e29b42dd0ebf71a7"
       },
       "correct": {
         "plain": false,
         "strong": true,
         "strong_irf": true,
-        "tracelore": false
+        "tracelore": true
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.5605348000026424,
       "error": ""
     },
     {
       "id": "split_constants",
       "category": "move",
       "description": "Constants split out into their own module",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "constants.py",
       "line": 2,
       "gold": "dc57a5107be92e8ec06edea7e29b42dd0ebf71a7",
@@ -1244,15 +1327,16 @@
         "strong_irf": true,
         "tracelore": true
       },
-      "tracelore_skipped": 1,
+      "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.5055142999990494,
       "error": ""
     },
     {
       "id": "move_within_file_js",
       "category": "move",
       "description": "JavaScript function moved below a longer helper",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "load.js",
       "line": 19,
       "gold": "2c04e04570341b14341dd3a7ec2162d458a7e3e7",
@@ -1260,23 +1344,24 @@
         "plain": "e690f29b869d3b675cb9b72ad58702034f9cba54",
         "strong": "2c04e04570341b14341dd3a7ec2162d458a7e3e7",
         "strong_irf": "2c04e04570341b14341dd3a7ec2162d458a7e3e7",
-        "tracelore": "e690f29b869d3b675cb9b72ad58702034f9cba54"
+        "tracelore": "2c04e04570341b14341dd3a7ec2162d458a7e3e7"
       },
       "correct": {
         "plain": false,
         "strong": true,
         "strong_irf": true,
-        "tracelore": false
+        "tracelore": true
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.37943880000239005,
       "error": ""
     },
     {
       "id": "rename_heavy_edit",
       "category": "move",
       "description": "File renamed and heavily edited (too different for git's rename detection)",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "file_loader.py",
       "line": 21,
       "gold": "dc57a5107be92e8ec06edea7e29b42dd0ebf71a7",
@@ -1292,15 +1377,16 @@
         "strong_irf": true,
         "tracelore": true
       },
-      "tracelore_skipped": 1,
+      "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.5116269999998622,
       "error": ""
     },
     {
       "id": "wrap_in_try",
       "category": "block_change",
       "description": "Line re-indented into a new try block",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "loader.py",
       "line": 20,
       "gold": "dc57a5107be92e8ec06edea7e29b42dd0ebf71a7",
@@ -1318,13 +1404,14 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 1,
+      "tracelore_s": 0.9396143000012671,
       "error": ""
     },
     {
       "id": "wrap_in_with",
       "category": "block_change",
       "description": "Line re-indented into a new with block",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "loader.py",
       "line": 23,
       "gold": "dc57a5107be92e8ec06edea7e29b42dd0ebf71a7",
@@ -1342,13 +1429,14 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 1,
+      "tracelore_s": 0.9718888999996125,
       "error": ""
     },
     {
       "id": "into_class",
       "category": "block_change",
       "description": "Module function moved into a class as a static method (re-indented)",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "loader.py",
       "line": 26,
       "gold": "43f7ec1927bba907f4bffd202df3028d646fe024",
@@ -1366,13 +1454,14 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 1,
+      "tracelore_s": 0.9740386000012222,
       "error": ""
     },
     {
       "id": "js_wrap_in_if",
       "category": "block_change",
       "description": "JavaScript line wrapped in a new if block",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "load.js",
       "line": 9,
       "gold": "2c04e04570341b14341dd3a7ec2162d458a7e3e7",
@@ -1390,13 +1479,14 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.37307350000264705,
       "error": ""
     },
     {
       "id": "js_operator_in_prettier",
       "category": "control",
       "description": "prettier commit also changes > to >= on the line",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "load.js",
       "line": 7,
       "gold": "fd636f728ab3b1efda3e59cea07039f5eb8907d5",
@@ -1414,13 +1504,14 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.5040518999994674,
       "error": ""
     },
     {
       "id": "return_tuple",
       "category": "control",
       "description": "Trailing comma makes a return value a tuple, commit titled 'Format code'",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "loader.py",
       "line": 22,
       "gold": "3690c437b9f3e6242a514b7c05bc9e2686ad91a2",
@@ -1438,13 +1529,14 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.6272036999980628,
       "error": ""
     },
     {
       "id": "black_default_arg",
       "category": "control",
       "description": "black-style split of a signature that also flips a default (False -> True)",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "loader.py",
       "line": 13,
       "gold": "454be12e4ea70302ac7437f8ab8eccd74b54fe4a",
@@ -1462,13 +1554,14 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.7084471000016492,
       "error": ""
     },
     {
       "id": "ts_value_style",
       "category": "control",
       "description": "TypeScript default 5000 -> 10000, commit titled 'style:'",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "clamp.ts",
       "line": 10,
       "gold": "e36e4597d31ca6f5f29f6fd883b66c58ba6ccfeb",
@@ -1486,13 +1579,14 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.4894811000012851,
       "error": ""
     },
     {
       "id": "go_constant",
       "category": "control",
       "description": "Go constant 5 -> 10 minutes, commit titled 'gofmt'",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "cache.go",
       "line": 5,
       "gold": "204132327ee6ff172c3d06ffef384492c3aff3a7",
@@ -1510,13 +1604,14 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.5067196000018157,
       "error": ""
     },
     {
       "id": "bot_version_bump",
       "category": "control",
       "description": "dependabot[bot] bumps a version string",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "loader.py",
       "line": 6,
       "gold": "6b228e9a181a9b9fc34d247b9a80804576f5245b",
@@ -1534,13 +1629,14 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.6497318000001542,
       "error": ""
     },
     {
       "id": "comment_out",
       "category": "control",
       "description": "A check commented out, commit titled 'Clean up'",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "loader.py",
       "line": 17,
       "gold": "59e447438c398c2060fa165c224ec06d5a1e9f25",
@@ -1558,13 +1654,14 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.36301759999696515,
       "error": ""
     },
     {
       "id": "dedent_format_msg",
       "category": "control",
       "description": "A line dedented out of an if block (counts every item), commit titled 'Reformat'",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "stats.py",
       "line": 6,
       "gold": "3db8db6a253e6644f6885c9c074bbba6d1fb9c75",
@@ -1572,23 +1669,24 @@
         "plain": "3db8db6a253e6644f6885c9c074bbba6d1fb9c75",
         "strong": "1e8d7a36390616d53eddfe3078a1cc8a7d70e826",
         "strong_irf": "1e8d7a36390616d53eddfe3078a1cc8a7d70e826",
-        "tracelore": "1e8d7a36390616d53eddfe3078a1cc8a7d70e826"
+        "tracelore": "3db8db6a253e6644f6885c9c074bbba6d1fb9c75"
       },
       "correct": {
         "plain": true,
         "strong": false,
         "strong_irf": false,
-        "tracelore": false
+        "tracelore": true
       },
-      "tracelore_skipped": 1,
+      "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.5368827000020246,
       "error": ""
     },
     {
       "id": "negation",
       "category": "control",
       "description": "'and not self.strict' -> 'and self.strict'",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "loader.py",
       "line": 16,
       "gold": "084c95d3b4fcc9be66424765fbb188d8f8b02089",
@@ -1606,13 +1704,14 @@
       },
       "tracelore_skipped": 0,
       "tracelore_structural": 0,
+      "tracelore_s": 0.5075780999977724,
       "error": ""
     },
     {
       "id": "change_then_black",
       "category": "control",
       "description": "An item added to a long list, later exploded by black: the addition is the answer",
-      "split": "heldout",
+      "split": "v2_heldout",
       "path": "loader.py",
       "line": 15,
       "gold": "7eb18cc5ffcea5dbf5e4e3c0481a95dad2eec62d",
@@ -1630,6 +1729,957 @@
       },
       "tracelore_skipped": 1,
       "tracelore_structural": 0,
+      "tracelore_s": 0.9896628000024066,
+      "error": ""
+    },
+    {
+      "id": "isort_reorder",
+      "category": "cosmetic",
+      "description": "isort reorders three plain imports",
+      "split": "v3_heldout",
+      "path": "orders.py",
+      "line": 2,
+      "gold": "c3f2ea851ae4d3af3cc98dde1e2332914320f9ab",
+      "predicted": {
+        "plain": "c3f2ea851ae4d3af3cc98dde1e2332914320f9ab",
+        "strong": "c3f2ea851ae4d3af3cc98dde1e2332914320f9ab",
+        "strong_irf": "c3f2ea851ae4d3af3cc98dde1e2332914320f9ab",
+        "tracelore": "c3f2ea851ae4d3af3cc98dde1e2332914320f9ab"
+      },
+      "correct": {
+        "plain": true,
+        "strong": true,
+        "strong_irf": true,
+        "tracelore": true
+      },
+      "tracelore_skipped": 0,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.5389886000011757,
+      "error": ""
+    },
+    {
+      "id": "isort_merge",
+      "category": "cosmetic",
+      "description": "isort merges two from-imports of one module into one line",
+      "split": "v3_heldout",
+      "path": "orders.py",
+      "line": 5,
+      "gold": "62a8d3abacf1651e514688f3e995a9bd4009bc20",
+      "predicted": {
+        "plain": "29ad8505bb1586d1f72444bc93a44598b62481b9",
+        "strong": "29ad8505bb1586d1f72444bc93a44598b62481b9",
+        "strong_irf": "29ad8505bb1586d1f72444bc93a44598b62481b9",
+        "tracelore": "29ad8505bb1586d1f72444bc93a44598b62481b9"
+      },
+      "correct": {
+        "plain": false,
+        "strong": false,
+        "strong_irf": false,
+        "tracelore": false
+      },
+      "tracelore_skipped": 0,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.7097658000020601,
+      "error": ""
+    },
+    {
+      "id": "isort_section",
+      "category": "cosmetic",
+      "description": "isort moves a third-party import into its own section",
+      "split": "v3_heldout",
+      "path": "orders.py",
+      "line": 7,
+      "gold": "98bcef84ac97dc1cb2455e2a997cdb4b25f260b5",
+      "predicted": {
+        "plain": "dd89865277ed2603a3f0d3e038ce07d6dec32c70",
+        "strong": "dd89865277ed2603a3f0d3e038ce07d6dec32c70",
+        "strong_irf": "dd89865277ed2603a3f0d3e038ce07d6dec32c70",
+        "tracelore": "98bcef84ac97dc1cb2455e2a997cdb4b25f260b5"
+      },
+      "correct": {
+        "plain": false,
+        "strong": false,
+        "strong_irf": false,
+        "tracelore": true
+      },
+      "tracelore_skipped": 1,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.9565486999999848,
+      "error": ""
+    },
+    {
+      "id": "isort_split_combined",
+      "category": "cosmetic",
+      "description": "isort splits `import json, logging, re` into one import per line",
+      "split": "v3_heldout",
+      "path": "orders.py",
+      "line": 3,
+      "gold": "24218051d47196375effdb6db84a113ecb430fe2",
+      "predicted": {
+        "plain": "b5416539e3cb5ec8c719f9da135e53979ac22545",
+        "strong": "b5416539e3cb5ec8c719f9da135e53979ac22545",
+        "strong_irf": "b5416539e3cb5ec8c719f9da135e53979ac22545",
+        "tracelore": "b5416539e3cb5ec8c719f9da135e53979ac22545"
+      },
+      "correct": {
+        "plain": false,
+        "strong": false,
+        "strong_irf": false,
+        "tracelore": false
+      },
+      "tracelore_skipped": 0,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.638613200000691,
+      "error": ""
+    },
+    {
+      "id": "black_parens_return",
+      "category": "cosmetic",
+      "description": "black wraps a long return expression in parentheses over lines",
+      "split": "v3_heldout",
+      "path": "orders.py",
+      "line": 51,
+      "gold": "477c6365e853bebe929c6c7507fa905878ad7b1e",
+      "predicted": {
+        "plain": "9c47f80e28c2cebae3cc6fdccbf91285bde320f8",
+        "strong": "9c47f80e28c2cebae3cc6fdccbf91285bde320f8",
+        "strong_irf": "9c47f80e28c2cebae3cc6fdccbf91285bde320f8",
+        "tracelore": "477c6365e853bebe929c6c7507fa905878ad7b1e"
+      },
+      "correct": {
+        "plain": false,
+        "strong": false,
+        "strong_irf": false,
+        "tracelore": true
+      },
+      "tracelore_skipped": 1,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.9764329999998154,
+      "error": ""
+    },
+    {
+      "id": "black_parens_with",
+      "category": "cosmetic",
+      "description": "black wraps a long with statement's context managers in parentheses",
+      "split": "v3_heldout",
+      "path": "orders.py",
+      "line": 49,
+      "gold": "d09910130d0e16c04d9b75f9242cf824f0096cb7",
+      "predicted": {
+        "plain": "e39f4b5a336b5660b5c3bd5a0dc8c47179ef535f",
+        "strong": "e39f4b5a336b5660b5c3bd5a0dc8c47179ef535f",
+        "strong_irf": "e39f4b5a336b5660b5c3bd5a0dc8c47179ef535f",
+        "tracelore": "d09910130d0e16c04d9b75f9242cf824f0096cb7"
+      },
+      "correct": {
+        "plain": false,
+        "strong": false,
+        "strong_irf": false,
+        "tracelore": true
+      },
+      "tracelore_skipped": 1,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.9613705999981903,
+      "error": ""
+    },
+    {
+      "id": "magic_trailing_comma",
+      "category": "cosmetic",
+      "description": "ruff format explodes a call one argument per line with a trailing comma",
+      "split": "v3_heldout",
+      "path": "orders.py",
+      "line": 50,
+      "gold": "267724cf6d259bfd05bacd8ab499c0aa74d7c6f3",
+      "predicted": {
+        "plain": "2173eba7e232ffdba3ae801dac4021ea7012d39b",
+        "strong": "2173eba7e232ffdba3ae801dac4021ea7012d39b",
+        "strong_irf": "2173eba7e232ffdba3ae801dac4021ea7012d39b",
+        "tracelore": "267724cf6d259bfd05bacd8ab499c0aa74d7c6f3"
+      },
+      "correct": {
+        "plain": false,
+        "strong": false,
+        "strong_irf": false,
+        "tracelore": true
+      },
+      "tracelore_skipped": 1,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.9336566999991192,
+      "error": ""
+    },
+    {
+      "id": "docstring_quotes",
+      "category": "cosmetic",
+      "description": "Docstring quotes ''' -> \"\"\"",
+      "split": "v3_heldout",
+      "path": "orders.py",
+      "line": 14,
+      "gold": "c2b0565fbf04dc3a580428745a2ea2546c8130ef",
+      "predicted": {
+        "plain": "ea39c3887952590172e1b5f77068f76e9518450c",
+        "strong": "ea39c3887952590172e1b5f77068f76e9518450c",
+        "strong_irf": "ea39c3887952590172e1b5f77068f76e9518450c",
+        "tracelore": "c2b0565fbf04dc3a580428745a2ea2546c8130ef"
+      },
+      "correct": {
+        "plain": false,
+        "strong": false,
+        "strong_irf": false,
+        "tracelore": true
+      },
+      "tracelore_skipped": 1,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.9413544000017282,
+      "error": ""
+    },
+    {
+      "id": "prettier_arrow_parens",
+      "category": "cosmetic",
+      "description": "prettier 2 adds parentheses around single arrow-function parameters",
+      "split": "v3_heldout",
+      "path": "cart.js",
+      "line": 5,
+      "gold": "867fe7ae2bc87761484dd7d713be6c70aa0433af",
+      "predicted": {
+        "plain": "913c0a2e781522b28cfc5c079245b3b428dc4ab9",
+        "strong": "913c0a2e781522b28cfc5c079245b3b428dc4ab9",
+        "strong_irf": "913c0a2e781522b28cfc5c079245b3b428dc4ab9",
+        "tracelore": "913c0a2e781522b28cfc5c079245b3b428dc4ab9"
+      },
+      "correct": {
+        "plain": false,
+        "strong": false,
+        "strong_irf": false,
+        "tracelore": false
+      },
+      "tracelore_skipped": 0,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.5072269000011147,
+      "error": ""
+    },
+    {
+      "id": "prettier_object_wrap",
+      "category": "cosmetic",
+      "description": "prettier wraps an object literal one property per line with a trailing comma",
+      "split": "v3_heldout",
+      "path": "cart.js",
+      "line": 5,
+      "gold": "867fe7ae2bc87761484dd7d713be6c70aa0433af",
+      "predicted": {
+        "plain": "88b9b234042d19dd052a654a558028f80ac74aff",
+        "strong": "88b9b234042d19dd052a654a558028f80ac74aff",
+        "strong_irf": "88b9b234042d19dd052a654a558028f80ac74aff",
+        "tracelore": "867fe7ae2bc87761484dd7d713be6c70aa0433af"
+      },
+      "correct": {
+        "plain": false,
+        "strong": false,
+        "strong_irf": false,
+        "tracelore": true
+      },
+      "tracelore_skipped": 1,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.8301027999987127,
+      "error": ""
+    },
+    {
+      "id": "prettier_join",
+      "category": "cosmetic",
+      "description": "prettier joins a three-line method chain onto one line",
+      "split": "v3_heldout",
+      "path": "cart.js",
+      "line": 8,
+      "gold": "867fe7ae2bc87761484dd7d713be6c70aa0433af",
+      "predicted": {
+        "plain": "a6daa33e474632dfadcc9d9c228675efcf9da64f",
+        "strong": "a6daa33e474632dfadcc9d9c228675efcf9da64f",
+        "strong_irf": "a6daa33e474632dfadcc9d9c228675efcf9da64f",
+        "tracelore": "867fe7ae2bc87761484dd7d713be6c70aa0433af"
+      },
+      "correct": {
+        "plain": false,
+        "strong": false,
+        "strong_irf": false,
+        "tracelore": true
+      },
+      "tracelore_skipped": 1,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.6793541000006371,
+      "error": ""
+    },
+    {
+      "id": "gofmt_imports",
+      "category": "cosmetic",
+      "description": "gofmt sorts a Go import block",
+      "split": "v3_heldout",
+      "path": "billing.go",
+      "line": 5,
+      "gold": "9fc96c8b1700882c5ac22b617db5f752517d38d9",
+      "predicted": {
+        "plain": "23a081dfe4c6452cb7ecacde40f07d7eb9dfdac1",
+        "strong": "23a081dfe4c6452cb7ecacde40f07d7eb9dfdac1",
+        "strong_irf": "23a081dfe4c6452cb7ecacde40f07d7eb9dfdac1",
+        "tracelore": "23a081dfe4c6452cb7ecacde40f07d7eb9dfdac1"
+      },
+      "correct": {
+        "plain": false,
+        "strong": false,
+        "strong_irf": false,
+        "tracelore": false
+      },
+      "tracelore_skipped": 0,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.3729922999991686,
+      "error": ""
+    },
+    {
+      "id": "rustfmt",
+      "category": "cosmetic",
+      "description": "cargo fmt expands one-line Rust functions",
+      "split": "v3_heldout",
+      "path": "math.rs",
+      "line": 8,
+      "gold": "1004181c5eb1b4b91a8fcd27a90c3dbbeb4f6544",
+      "predicted": {
+        "plain": "3d46634b6cf4e6a8592f177b1d07e1cf5ccd6995",
+        "strong": "3d46634b6cf4e6a8592f177b1d07e1cf5ccd6995",
+        "strong_irf": "3d46634b6cf4e6a8592f177b1d07e1cf5ccd6995",
+        "tracelore": "1004181c5eb1b4b91a8fcd27a90c3dbbeb4f6544"
+      },
+      "correct": {
+        "plain": false,
+        "strong": false,
+        "strong_irf": false,
+        "tracelore": true
+      },
+      "tracelore_skipped": 1,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.7474270999991859,
+      "error": ""
+    },
+    {
+      "id": "yaml_reindent",
+      "category": "cosmetic",
+      "description": "YAML re-indented from 2 to 4 spaces by a formatter",
+      "split": "v3_heldout",
+      "path": "ci.yml",
+      "line": 8,
+      "gold": "fdfe4abd3b320aa11ce5a893ddb3c2597943302d",
+      "predicted": {
+        "plain": "ed78831b697d5a8cdf7cf707a638de68c61dff9b",
+        "strong": "fdfe4abd3b320aa11ce5a893ddb3c2597943302d",
+        "strong_irf": "fdfe4abd3b320aa11ce5a893ddb3c2597943302d",
+        "tracelore": "fdfe4abd3b320aa11ce5a893ddb3c2597943302d"
+      },
+      "correct": {
+        "plain": false,
+        "strong": true,
+        "strong_irf": true,
+        "tracelore": true
+      },
+      "tracelore_skipped": 1,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.7301385000027949,
+      "error": ""
+    },
+    {
+      "id": "rename_then_bot_whitespace",
+      "category": "cosmetic",
+      "description": "File moved into a package, then a bot strips trailing whitespace",
+      "split": "v3_heldout",
+      "path": "shop/orders.py",
+      "line": 7,
+      "gold": "7d240c3674e735369351e3b38e2fde956cd779a6",
+      "predicted": {
+        "plain": "bc229d9f5f9b4d96f763f55a276b70d3f723452d",
+        "strong": "7d240c3674e735369351e3b38e2fde956cd779a6",
+        "strong_irf": "7d240c3674e735369351e3b38e2fde956cd779a6",
+        "tracelore": "7d240c3674e735369351e3b38e2fde956cd779a6"
+      },
+      "correct": {
+        "plain": false,
+        "strong": true,
+        "strong_irf": true,
+        "tracelore": true
+      },
+      "tracelore_skipped": 1,
+      "tracelore_structural": 0,
+      "tracelore_s": 1.0055136999981187,
+      "error": ""
+    },
+    {
+      "id": "function_to_new_module",
+      "category": "move",
+      "description": "A function and its constant moved into a new module",
+      "split": "v3_heldout",
+      "path": "skus.py",
+      "line": 7,
+      "gold": "c2b0565fbf04dc3a580428745a2ea2546c8130ef",
+      "predicted": {
+        "plain": "c028e65012ae734bdaeeeafec2469e7184ab1b68",
+        "strong": "c2b0565fbf04dc3a580428745a2ea2546c8130ef",
+        "strong_irf": "c2b0565fbf04dc3a580428745a2ea2546c8130ef",
+        "tracelore": "c2b0565fbf04dc3a580428745a2ea2546c8130ef"
+      },
+      "correct": {
+        "plain": false,
+        "strong": true,
+        "strong_irf": true,
+        "tracelore": true
+      },
+      "tracelore_skipped": 0,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.5392533000012918,
+      "error": ""
+    },
+    {
+      "id": "class_within_file",
+      "category": "move",
+      "description": "A class moved below a longer function in the same file",
+      "split": "v3_heldout",
+      "path": "orders.py",
+      "line": 69,
+      "gold": "30856bb00f3cae1e2b4c0e73659a090d723176a4",
+      "predicted": {
+        "plain": "b6097b25ab03222c1173fa463c6213ce5340f2ab",
+        "strong": "30856bb00f3cae1e2b4c0e73659a090d723176a4",
+        "strong_irf": "30856bb00f3cae1e2b4c0e73659a090d723176a4",
+        "tracelore": "30856bb00f3cae1e2b4c0e73659a090d723176a4"
+      },
+      "correct": {
+        "plain": false,
+        "strong": true,
+        "strong_irf": true,
+        "tracelore": true
+      },
+      "tracelore_skipped": 0,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.5270106999996642,
+      "error": ""
+    },
+    {
+      "id": "ts_function_across_files",
+      "category": "move",
+      "description": "A TypeScript function moved to another file",
+      "split": "v3_heldout",
+      "path": "format.ts",
+      "line": 2,
+      "gold": "f9593bc1d6ff2db78286e8f368b899ba7dd1a969",
+      "predicted": {
+        "plain": "586503958393779979947cf200037e0a9be8999d",
+        "strong": "f9593bc1d6ff2db78286e8f368b899ba7dd1a969",
+        "strong_irf": "f9593bc1d6ff2db78286e8f368b899ba7dd1a969",
+        "tracelore": "f9593bc1d6ff2db78286e8f368b899ba7dd1a969"
+      },
+      "correct": {
+        "plain": false,
+        "strong": true,
+        "strong_irf": true,
+        "tracelore": true
+      },
+      "tracelore_skipped": 0,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.3778094000008423,
+      "error": ""
+    },
+    {
+      "id": "rename_then_move_within",
+      "category": "move",
+      "description": "A TypeScript file renamed, then its functions reordered",
+      "split": "v3_heldout",
+      "path": "amount.ts",
+      "line": 7,
+      "gold": "f9593bc1d6ff2db78286e8f368b899ba7dd1a969",
+      "predicted": {
+        "plain": "f9593bc1d6ff2db78286e8f368b899ba7dd1a969",
+        "strong": "f9593bc1d6ff2db78286e8f368b899ba7dd1a969",
+        "strong_irf": "f9593bc1d6ff2db78286e8f368b899ba7dd1a969",
+        "tracelore": "f9593bc1d6ff2db78286e8f368b899ba7dd1a969"
+      },
+      "correct": {
+        "plain": true,
+        "strong": true,
+        "strong_irf": true,
+        "tracelore": true
+      },
+      "tracelore_skipped": 0,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.4056150000033085,
+      "error": ""
+    },
+    {
+      "id": "copy_then_delete_js",
+      "category": "move",
+      "description": "A JavaScript file copied into src/, the original deleted in the next commit",
+      "split": "v3_heldout",
+      "path": "src/cart.js",
+      "line": 14,
+      "gold": "867fe7ae2bc87761484dd7d713be6c70aa0433af",
+      "predicted": {
+        "plain": "a0904093e5c19514227ac6227ddd28a9552984c2",
+        "strong": "867fe7ae2bc87761484dd7d713be6c70aa0433af",
+        "strong_irf": "867fe7ae2bc87761484dd7d713be6c70aa0433af",
+        "tracelore": "867fe7ae2bc87761484dd7d713be6c70aa0433af"
+      },
+      "correct": {
+        "plain": false,
+        "strong": true,
+        "strong_irf": true,
+        "tracelore": true
+      },
+      "tracelore_skipped": 0,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.3938594999999623,
+      "error": ""
+    },
+    {
+      "id": "small_function_moved",
+      "category": "move",
+      "description": "A two-line function moved to another file (too short for git's -C)",
+      "split": "v3_heldout",
+      "path": "units.py",
+      "line": 2,
+      "gold": "e0ea8fc87680c7a944752cd59e598669dbc5debf",
+      "predicted": {
+        "plain": "0396688f707e9e711739095332a6ebfdeee189ee",
+        "strong": "0396688f707e9e711739095332a6ebfdeee189ee",
+        "strong_irf": "0396688f707e9e711739095332a6ebfdeee189ee",
+        "tracelore": "e0ea8fc87680c7a944752cd59e598669dbc5debf"
+      },
+      "correct": {
+        "plain": false,
+        "strong": false,
+        "strong_irf": false,
+        "tracelore": true
+      },
+      "tracelore_skipped": 1,
+      "tracelore_structural": 0,
+      "tracelore_s": 1.0073386000003666,
+      "error": ""
+    },
+    {
+      "id": "copy_then_delete_function",
+      "category": "move",
+      "description": "A function copied into a new module, deleted from the old one in a later commit",
+      "split": "v3_heldout",
+      "path": "skus.py",
+      "line": 7,
+      "gold": "c2b0565fbf04dc3a580428745a2ea2546c8130ef",
+      "predicted": {
+        "plain": "d7fff14220a9e830efad257321622e70ea7e9d4a",
+        "strong": "c2b0565fbf04dc3a580428745a2ea2546c8130ef",
+        "strong_irf": "c2b0565fbf04dc3a580428745a2ea2546c8130ef",
+        "tracelore": "c2b0565fbf04dc3a580428745a2ea2546c8130ef"
+      },
+      "correct": {
+        "plain": false,
+        "strong": true,
+        "strong_irf": true,
+        "tracelore": true
+      },
+      "tracelore_skipped": 0,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.48516190000009374,
+      "error": ""
+    },
+    {
+      "id": "go_func_across_files",
+      "category": "move",
+      "description": "A Go function moved to another file in the package",
+      "split": "v3_heldout",
+      "path": "units.go",
+      "line": 4,
+      "gold": "9fc96c8b1700882c5ac22b617db5f752517d38d9",
+      "predicted": {
+        "plain": "f82a175c9dad3466b8c17abe739ee32690b33f36",
+        "strong": "9fc96c8b1700882c5ac22b617db5f752517d38d9",
+        "strong_irf": "9fc96c8b1700882c5ac22b617db5f752517d38d9",
+        "tracelore": "9fc96c8b1700882c5ac22b617db5f752517d38d9"
+      },
+      "correct": {
+        "plain": false,
+        "strong": true,
+        "strong_irf": true,
+        "tracelore": true
+      },
+      "tracelore_skipped": 0,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.3614257000008365,
+      "error": ""
+    },
+    {
+      "id": "wrap_if_else",
+      "category": "block_change",
+      "description": "A return wrapped in a new if/else",
+      "split": "v3_heldout",
+      "path": "orders.py",
+      "line": 31,
+      "gold": "c2b0565fbf04dc3a580428745a2ea2546c8130ef",
+      "predicted": {
+        "plain": "386fed237822b1bae44da48b2dbf494bf34f261e",
+        "strong": "c2b0565fbf04dc3a580428745a2ea2546c8130ef",
+        "strong_irf": "c2b0565fbf04dc3a580428745a2ea2546c8130ef",
+        "tracelore": "c2b0565fbf04dc3a580428745a2ea2546c8130ef"
+      },
+      "correct": {
+        "plain": false,
+        "strong": true,
+        "strong_irf": true,
+        "tracelore": true
+      },
+      "tracelore_skipped": 0,
+      "tracelore_structural": 1,
+      "tracelore_s": 0.950731299999461,
+      "error": ""
+    },
+    {
+      "id": "wrap_in_localcontext",
+      "category": "block_change",
+      "description": "A line wrapped in a new `with localcontext()` block",
+      "split": "v3_heldout",
+      "path": "orders.py",
+      "line": 21,
+      "gold": "c2b0565fbf04dc3a580428745a2ea2546c8130ef",
+      "predicted": {
+        "plain": "39387e40f5543ed3528c649ea61fb79475e23066",
+        "strong": "c2b0565fbf04dc3a580428745a2ea2546c8130ef",
+        "strong_irf": "c2b0565fbf04dc3a580428745a2ea2546c8130ef",
+        "tracelore": "c2b0565fbf04dc3a580428745a2ea2546c8130ef"
+      },
+      "correct": {
+        "plain": false,
+        "strong": true,
+        "strong_irf": true,
+        "tracelore": true
+      },
+      "tracelore_skipped": 0,
+      "tracelore_structural": 1,
+      "tracelore_s": 1.0038435999995272,
+      "error": ""
+    },
+    {
+      "id": "ts_wrap_in_try",
+      "category": "block_change",
+      "description": "A TypeScript return wrapped in try/catch",
+      "split": "v3_heldout",
+      "path": "money.ts",
+      "line": 6,
+      "gold": "f9593bc1d6ff2db78286e8f368b899ba7dd1a969",
+      "predicted": {
+        "plain": "28d28dc518ab2cd3ac196ccbbcf7ec565f6cf23f",
+        "strong": "f9593bc1d6ff2db78286e8f368b899ba7dd1a969",
+        "strong_irf": "f9593bc1d6ff2db78286e8f368b899ba7dd1a969",
+        "tracelore": "f9593bc1d6ff2db78286e8f368b899ba7dd1a969"
+      },
+      "correct": {
+        "plain": false,
+        "strong": true,
+        "strong_irf": true,
+        "tracelore": true
+      },
+      "tracelore_skipped": 0,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.4028738999986672,
+      "error": ""
+    },
+    {
+      "id": "wrap_in_main",
+      "category": "block_change",
+      "description": "Script code moved into a new main() function",
+      "split": "v3_heldout",
+      "path": "checkout.py",
+      "line": 8,
+      "gold": "785936e9ee8ea663895d2b2d5c66698d120d9d5d",
+      "predicted": {
+        "plain": "ec7499f15a4ed0f4fd745e4182c948f9ae222ba8",
+        "strong": "785936e9ee8ea663895d2b2d5c66698d120d9d5d",
+        "strong_irf": "785936e9ee8ea663895d2b2d5c66698d120d9d5d",
+        "tracelore": "785936e9ee8ea663895d2b2d5c66698d120d9d5d"
+      },
+      "correct": {
+        "plain": false,
+        "strong": true,
+        "strong_irf": true,
+        "tracelore": true
+      },
+      "tracelore_skipped": 0,
+      "tracelore_structural": 1,
+      "tracelore_s": 0.9300557000024128,
+      "error": ""
+    },
+    {
+      "id": "dedent_reformat",
+      "category": "control",
+      "description": "A log call dedented out of an if block (now logs every code), commit 'Reformat'",
+      "split": "v3_heldout",
+      "path": "orders.py",
+      "line": 38,
+      "gold": "e974609f22a89db00ba05faaa1af87da41dd4a97",
+      "predicted": {
+        "plain": "e974609f22a89db00ba05faaa1af87da41dd4a97",
+        "strong": "c2b0565fbf04dc3a580428745a2ea2546c8130ef",
+        "strong_irf": "c2b0565fbf04dc3a580428745a2ea2546c8130ef",
+        "tracelore": "e974609f22a89db00ba05faaa1af87da41dd4a97"
+      },
+      "correct": {
+        "plain": true,
+        "strong": false,
+        "strong_irf": false,
+        "tracelore": true
+      },
+      "tracelore_skipped": 0,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.5302167000008922,
+      "error": ""
+    },
+    {
+      "id": "indent_into_loop_reformat",
+      "category": "control",
+      "description": "`return applied` indented into the for loop (returns early), commit 'Reformat discounts'",
+      "split": "v3_heldout",
+      "path": "orders.py",
+      "line": 39,
+      "gold": "12d902f51f262d1aa3721eff5c249d5b4a1bb6cc",
+      "predicted": {
+        "plain": "12d902f51f262d1aa3721eff5c249d5b4a1bb6cc",
+        "strong": "c2b0565fbf04dc3a580428745a2ea2546c8130ef",
+        "strong_irf": "c2b0565fbf04dc3a580428745a2ea2546c8130ef",
+        "tracelore": "12d902f51f262d1aa3721eff5c249d5b4a1bb6cc"
+      },
+      "correct": {
+        "plain": true,
+        "strong": false,
+        "strong_irf": false,
+        "tracelore": true
+      },
+      "tracelore_skipped": 0,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.5434812999992573,
+      "error": ""
+    },
+    {
+      "id": "isort_swaps_module",
+      "category": "control",
+      "description": "A 'Sort imports' commit that also swaps json for simplejson",
+      "split": "v3_heldout",
+      "path": "orders.py",
+      "line": 3,
+      "gold": "2f20bed4ef1eda0d4be0fe914301d52cb8df0203",
+      "predicted": {
+        "plain": "2f20bed4ef1eda0d4be0fe914301d52cb8df0203",
+        "strong": "2f20bed4ef1eda0d4be0fe914301d52cb8df0203",
+        "strong_irf": "2f20bed4ef1eda0d4be0fe914301d52cb8df0203",
+        "tracelore": "2f20bed4ef1eda0d4be0fe914301d52cb8df0203"
+      },
+      "correct": {
+        "plain": true,
+        "strong": true,
+        "strong_irf": true,
+        "tracelore": true
+      },
+      "tracelore_skipped": 0,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.5133415000018431,
+      "error": ""
+    },
+    {
+      "id": "black_parens_operator",
+      "category": "control",
+      "description": "A black-style split that also changes > to >=",
+      "split": "v3_heldout",
+      "path": "orders.py",
+      "line": 48,
+      "gold": "a5bae56f5d2f8368936beac0f0af05e15af6cb55",
+      "predicted": {
+        "plain": "a5bae56f5d2f8368936beac0f0af05e15af6cb55",
+        "strong": "a5bae56f5d2f8368936beac0f0af05e15af6cb55",
+        "strong_irf": "a5bae56f5d2f8368936beac0f0af05e15af6cb55",
+        "tracelore": "a5bae56f5d2f8368936beac0f0af05e15af6cb55"
+      },
+      "correct": {
+        "plain": true,
+        "strong": true,
+        "strong_irf": true,
+        "tracelore": true
+      },
+      "tracelore_skipped": 0,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.6191527000009955,
+      "error": ""
+    },
+    {
+      "id": "prettier_string_change",
+      "category": "control",
+      "description": "A prettier commit that also changes 'USD' to \"EUR\"",
+      "split": "v3_heldout",
+      "path": "cart.js",
+      "line": 3,
+      "gold": "49282a1961334d5187ced740c9732ba035b923bf",
+      "predicted": {
+        "plain": "49282a1961334d5187ced740c9732ba035b923bf",
+        "strong": "49282a1961334d5187ced740c9732ba035b923bf",
+        "strong_irf": "49282a1961334d5187ced740c9732ba035b923bf",
+        "tracelore": "49282a1961334d5187ced740c9732ba035b923bf"
+      },
+      "correct": {
+        "plain": true,
+        "strong": true,
+        "strong_irf": true,
+        "tracelore": true
+      },
+      "tracelore_skipped": 0,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.5144151999993483,
+      "error": ""
+    },
+    {
+      "id": "move_and_change",
+      "category": "control",
+      "description": "A function moved to another file with toFixed(2) changed to toFixed(0)",
+      "split": "v3_heldout",
+      "path": "format.ts",
+      "line": 2,
+      "gold": "2e724958c8fd0411bf9c06d632f56acdaf0c82bf",
+      "predicted": {
+        "plain": "2e724958c8fd0411bf9c06d632f56acdaf0c82bf",
+        "strong": "2e724958c8fd0411bf9c06d632f56acdaf0c82bf",
+        "strong_irf": "2e724958c8fd0411bf9c06d632f56acdaf0c82bf",
+        "tracelore": "2e724958c8fd0411bf9c06d632f56acdaf0c82bf"
+      },
+      "correct": {
+        "plain": true,
+        "strong": true,
+        "strong_irf": true,
+        "tracelore": true
+      },
+      "tracelore_skipped": 0,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.3879322000029788,
+      "error": ""
+    },
+    {
+      "id": "cargo_fmt_value",
+      "category": "control",
+      "description": "A 'cargo fmt' commit that also changes a + b",
+      "split": "v3_heldout",
+      "path": "math.rs",
+      "line": 2,
+      "gold": "69bec418d7f3d66b648de64df068a572d1533369",
+      "predicted": {
+        "plain": "69bec418d7f3d66b648de64df068a572d1533369",
+        "strong": "69bec418d7f3d66b648de64df068a572d1533369",
+        "strong_irf": "69bec418d7f3d66b648de64df068a572d1533369",
+        "tracelore": "69bec418d7f3d66b648de64df068a572d1533369"
+      },
+      "correct": {
+        "plain": true,
+        "strong": true,
+        "strong_irf": true,
+        "tracelore": true
+      },
+      "tracelore_skipped": 0,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.3892066000007617,
+      "error": ""
+    },
+    {
+      "id": "swap_statements",
+      "category": "control",
+      "description": "Two statements swapped (the total now excludes gifts), commit 'Tidy finalize'",
+      "split": "v3_heldout",
+      "path": "orders.py",
+      "line": 48,
+      "gold": "fb0096889a245b7761e19b405dc9fd8b39fdd7de",
+      "predicted": {
+        "plain": "fb0096889a245b7761e19b405dc9fd8b39fdd7de",
+        "strong": "22d1cd00770f1ee06146fa4a69511b0466e0719f",
+        "strong_irf": "22d1cd00770f1ee06146fa4a69511b0466e0719f",
+        "tracelore": "22d1cd00770f1ee06146fa4a69511b0466e0719f"
+      },
+      "correct": {
+        "plain": true,
+        "strong": false,
+        "strong_irf": false,
+        "tracelore": false
+      },
+      "tracelore_skipped": 0,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.5054154999997991,
+      "error": ""
+    },
+    {
+      "id": "yaml_value_in_format",
+      "category": "control",
+      "description": "A YAML formatter commit that also changes the CI command",
+      "split": "v3_heldout",
+      "path": "ci.yml",
+      "line": 8,
+      "gold": "bfd26f6400ef2e9ef70894a209650abe89cfebfe",
+      "predicted": {
+        "plain": "bfd26f6400ef2e9ef70894a209650abe89cfebfe",
+        "strong": "bfd26f6400ef2e9ef70894a209650abe89cfebfe",
+        "strong_irf": "bfd26f6400ef2e9ef70894a209650abe89cfebfe",
+        "tracelore": "bfd26f6400ef2e9ef70894a209650abe89cfebfe"
+      },
+      "correct": {
+        "plain": true,
+        "strong": true,
+        "strong_irf": true,
+        "tracelore": true
+      },
+      "tracelore_skipped": 0,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.4932220000009693,
+      "error": ""
+    },
+    {
+      "id": "renovate_pin",
+      "category": "control",
+      "description": "renovate[bot] bumps a pinned dependency",
+      "split": "v3_heldout",
+      "path": "requirements.txt",
+      "line": 1,
+      "gold": "88100ffb4d768c985db2b6790bb3c6e0117cb5b3",
+      "predicted": {
+        "plain": "88100ffb4d768c985db2b6790bb3c6e0117cb5b3",
+        "strong": "88100ffb4d768c985db2b6790bb3c6e0117cb5b3",
+        "strong_irf": "88100ffb4d768c985db2b6790bb3c6e0117cb5b3",
+        "tracelore": "88100ffb4d768c985db2b6790bb3c6e0117cb5b3"
+      },
+      "correct": {
+        "plain": true,
+        "strong": true,
+        "strong_irf": true,
+        "tracelore": true
+      },
+      "tracelore_skipped": 0,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.5035115999999107,
+      "error": ""
+    },
+    {
+      "id": "decimal_places",
+      "category": "control",
+      "description": "Tax rounding 0.01 -> 0.1, commit titled 'style:'",
+      "split": "v3_heldout",
+      "path": "orders.py",
+      "line": 26,
+      "gold": "08d58dc7b7f82d9ffdbe1e7529c09040e2eb7324",
+      "predicted": {
+        "plain": "08d58dc7b7f82d9ffdbe1e7529c09040e2eb7324",
+        "strong": "08d58dc7b7f82d9ffdbe1e7529c09040e2eb7324",
+        "strong_irf": "08d58dc7b7f82d9ffdbe1e7529c09040e2eb7324",
+        "tracelore": "08d58dc7b7f82d9ffdbe1e7529c09040e2eb7324"
+      },
+      "correct": {
+        "plain": true,
+        "strong": true,
+        "strong_irf": true,
+        "tracelore": true
+      },
+      "tracelore_skipped": 0,
+      "tracelore_structural": 0,
+      "tracelore_s": 0.7056043999982649,
       "error": ""
     }
   ]

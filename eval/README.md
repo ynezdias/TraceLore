@@ -39,22 +39,30 @@ GitHub traffic, agent use, claim counts and confidence.
 ```bash
 cd backend
 tracelore eval-synthetic                              # eval/synthetic/results.md and .json
-tracelore eval-synthetic --classifier-rev 26b922d     # same cases, v1 classifier:
-                                                      #   eval/synthetic/classifier-26b922d/
-tracelore eval-synthetic --split heldout              # print one split, publish nothing
+tracelore eval-synthetic --finder-rev e94eec2         # same cases, v2 Origin Finder:
+                                                      #   eval/synthetic/finder-e94eec2/
+tracelore eval-synthetic --split v3_heldout           # print one split, publish nothing
+tracelore bench origin-time ../eval/live/flask_lines.txt --repo ~/flask --rev 49943b5a94
+                                                      # v2 vs v3 runtime on real files
 ```
 
 **Versions and splits.** `eval/synthetic/v1/` is the first published run (v1 classifier,
-commit 26b922d), kept unchanged as the baseline. v2 changed two rules after v1 missed two dev
-cases: a trailing comma is forgiven only when the next code token in the file is a closing
-bracket (v1 also forgave a comma at the end of a diff hunk, so `TIMEOUT = 30,` in a "ruff
+commit 26b922d), kept unchanged as the baseline. v2 (e94eec2) changed two rules after v1 missed
+two dev cases: a trailing comma is forgiven only when the next code token in the file is a
+closing bracket (v1 also forgave a comma at the end of a diff hunk, so `TIMEOUT = 30,` in a "ruff
 format" commit was skipped), and in `.js/.ts/.jsx/.tsx` semicolon-only differences count as
 cosmetic. Both rules apply only when the commit looks like a formatter run (bot author or a
-formatting word in the message). The 28 **dev** cases are the ones v1 was measured on and v2 was
-fixed on, so v2's dev score is not an unbiased estimate. **Held-out** cases were written after
-the v2 fix was committed and are never used to change the classifier; they are reported
-separately. `--classifier-rev` loads `classify_commit` from an older commit, so v1 can be scored
-on the held-out cases too.
+formatting word in the message). v3 (8a0d921) blames whole files so git's move detection works,
+treats a Python statement with the same syntax tree as unchanged, maps import lines an import
+sorter moved, and calls a Python re-indent into or out of an existing block a logic change.
+
+Splits: the 28 **dev** cases are the ones v1 was measured on and v2 was fixed on. The 34
+**v2_heldout** cases were written after v2 was committed and never used to change v2; v3 was then
+built on them, so for v3 they are dev cases too. The 38 **v3_heldout** cases were written and
+committed (00c0f24) after v3 and before v3 was run on them, then run once with no changes made
+because of them. A version's score on the cases it was built on is not an unbiased estimate.
+`--finder-rev` loads `origin.py` and `classifier.py` from an older commit, so every version can be
+scored on every case.
 
 Each case scripts a small git history where the gold commit is known by construction, then
 hides it the way real histories do: trailing whitespace, quote style, formatter line splits and
