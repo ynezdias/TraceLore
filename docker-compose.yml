@@ -1,3 +1,7 @@
+# Local stack: Postgres, the API and the web app.
+#   docker compose up --build        then open http://localhost:3000
+# Put GITHUB_TOKEN and ANTHROPIC_API_KEY in .env (never commit it). Without an Anthropic key the
+# app still works and shows the evidence without a written answer.
 services:
   db:
     image: postgres:16
@@ -9,6 +13,37 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tracelore"]
+      interval: 2s
+      retries: 30
+
+  api:
+    build: ./backend
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://tracelore:tracelore@db:5432/tracelore
+      TRACELORE_CORS_ORIGINS: http://localhost:3000
+    ports:
+      - "8000:8000"
+    volumes:
+      - clones:/data
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
 
 volumes:
   pgdata:
+  clones:

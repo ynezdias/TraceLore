@@ -26,3 +26,6 @@ clones/
 .DS_Store
 .vscode/
 .idea/
+
+# Benchmark runs from CI
+eval/results-ci/

@@ -35,3 +35,23 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+
+  # Replays recorded GitHub and model responses for the questions marked `ci: true`:
+  # no network calls to either API, no cost. Runs once fixtures have been recorded with
+  # `tracelore bench run` (see eval/README.md).
+  eval-replay:
+    runs-on: ubuntu-latest
+    if: hashFiles('eval/fixtures/llm/**') != ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e "backend/.[dev]"
+      - name: Clone benchmark repositories (full history is needed for blame)
+        run: git clone --quiet https://github.com/pallets/flask "$HOME/flask"
+      - name: Benchmark (replay)
+        working-directory: backend
+        run: >
+          tracelore bench run ../eval/benchmark/questions --ci --replay
+          --systems b0,full --repo-map pallets/flask=$HOME/flask --out ../eval/results-ci

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -267,6 +268,125 @@ def ask(
     if json_out:
         json_out.write_text(json.dumps(result.to_dict(), indent=2), encoding="utf-8")
         console.print(f"[dim]Saved {json_out}[/dim]")
+
+
+bench = typer.Typer(help="Benchmark: label questions and score systems against them.",
+                    no_args_is_help=True)
+app.add_typer(bench, name="bench")
+
+
+def _repo_map(items: list[str]) -> dict[str, str]:
+    out = {}
+    for item in items:
+        slug, sep, path = item.partition("=")
+        if not sep:
+            raise typer.BadParameter("use --repo-map owner/name=PATH")
+        out[slug] = os.path.expanduser(path)
+    return out
+
+
+@bench.command("run")
+def bench_run(
+    questions: Path = typer.Argument(Path("../eval/benchmark/questions"), exists=True,
+                                     file_okay=False, help="Folder of question YAML files"),
+    systems: str = typer.Option("b0,full", help="Comma-separated: b0,b1,full,no_classifier,"
+                                                "no_review_comments,no_verifier"),
+    repo_map: list[str] = typer.Option([], "--repo-map", help="owner/name=PATH (repeatable)"),
+    out: Path = typer.Option(Path("../eval/results"), help="Where to write results"),
+    fixtures: Path = typer.Option(Path("../eval/fixtures"), help="Recorded GitHub/LLM responses"),
+    replay: bool = typer.Option(False, "--replay", help="Use recorded responses only (no "
+                                                         "network, no cost); fail on a miss"),
+    no_judge: bool = typer.Option(False, "--no-judge", help="Skip the citation-precision judge"),
+    ci_only: bool = typer.Option(False, "--ci", help="Only questions marked ci: true"),
+    limit: int = typer.Option(0, help="Run at most this many questions (0 = all)"),
+) -> None:
+    """Score systems on the labeled benchmark and write a results table (plan section 9)."""
+    from tracelore.evaluation.benchmark import SYSTEMS, load_questions, run_benchmark
+    from tracelore.llm import AnthropicLLM, RecordReplayLLM
+
+    chosen = [s.strip() for s in systems.split(",") if s.strip()]
+    if bad := [s for s in chosen if s not in SYSTEMS]:
+        raise typer.BadParameter(f"unknown systems: {', '.join(bad)}")
+    qs, unlabeled = load_questions(questions)
+    if ci_only:
+        qs = [q for q in qs if q.ci]
+    if limit:
+        qs = qs[:limit]
+    if unlabeled:
+        console.print(f"[yellow]Skipping {len(unlabeled)} unlabeled question(s): "
+                      f"{', '.join(unlabeled)}[/yellow]")
+    if not qs:
+        console.print("[red]No labeled questions to run.[/red] Fill in gold.origin_sha first.")
+        raise typer.Exit(1)
+
+    llm = RecordReplayLLM(fixtures / "llm", None if replay else AnthropicLLM())
+    github = GitHubClient(token=os.environ.get("GITHUB_TOKEN") or None,
+                          cache_dir=fixtures / "github", offline=replay)
+    clone_dir = Path(os.environ.get("TRACELORE_CLONE_DIR", ".tracelore/clones"))
+    console.print(f"Running {len(qs)} question(s) x {len(chosen)} system(s)"
+                  + (" from recorded fixtures" if replay else ""))
+
+    def progress(q, p) -> None:
+        status = f"[red]{p.error}[/red]" if p.error else f"{p.origin_sha[:10]} {p.latency_s:.1f}s"
+        console.print(f"  {q.id:<8} {p.system:<20} {status}")
+
+    scores, path = run_benchmark(qs, chosen, repo_map=_repo_map(repo_map), clone_dir=clone_dir,
+                                 llm=llm, github=github, judge=None if no_judge else llm,
+                                 out_dir=out, progress=progress)
+    from tracelore.evaluation.benchmark import results_table
+
+    console.print(results_table(scores))
+    console.print(f"[dim]Saved {path} (+ .md); recorded {llm.recorded} new model responses, "
+                  f"replayed {llm.replayed}[/dim]")
+    if ci_only and any(s["errors"] for s in scores.values()):
+        console.print("[red]Some questions failed; see the errors above.[/red]")
+        raise typer.Exit(1)
+
+
+@bench.command("new")
+def bench_new(
+    target: str = typer.Argument(..., help="FILE:LINE or FILE:START-END"),
+    repo: Path = typer.Option(Path("."), exists=True, file_okay=False, help="Local git repo"),
+    rev: str = typer.Option("HEAD", "--rev", help="Revision you are labeling at"),
+    category: str = typer.Option("documented", help="documented | cosmetic_crossing | "
+                                                    "multi_change | unanswerable"),
+    question: str = typer.Option("", "--question", "-q"),
+    questions: Path = typer.Option(Path("../eval/benchmark/questions"), file_okay=False),
+) -> None:
+    """Start a new benchmark question file. You fill in the gold answer by hand."""
+    from tracelore.github.linking import repo_slug
+    from tracelore.investigation import DEFAULT_QUESTION, InvestigationError, read_selection
+
+    path, start, end = _split_target(target)
+    try:
+        sha, _ = read_selection(repo, rev, path, start, end)
+    except InvestigationError as exc:
+        console.print(f"[red]error:[/red] {exc}")
+        raise typer.Exit(1) from exc
+    questions.mkdir(parents=True, exist_ok=True)
+    taken = {int(p.stem[1:]) for p in questions.glob("q[0-9]*.yaml") if p.stem[1:].isdigit()}
+    qid = f"q{(max(taken) + 1) if taken else 1:03d}"
+    slug = repo_slug(repo) or "OWNER/NAME"
+    lines = f"[{start}, {end}]"
+    body = f"""id: {qid}
+category: {category}     # documented | cosmetic_crossing | multi_change | unanswerable
+repo: https://github.com/{slug}
+labeled_at_sha: {sha[:12]}
+path: {path}
+lines: {lines}
+question: {question or DEFAULT_QUESTION}
+gold:                     # fill in by hand from the history, not from TraceLore's output
+  origin_sha: ""          # the commit that gave these lines their meaning
+  answerable: true        # false if no PR, issue or commit text explains it
+  supporting_artifacts: [] # e.g. [pr:1234, issue:1200, review_comment:987654321]
+  rationale: ""           # one line, your own words
+manual_minutes: 0         # how long answering it by hand took you
+ci: false                 # true to include it in the CI subset
+"""
+    out = questions / f"{qid}.yaml"
+    out.write_text(body, encoding="utf-8")
+    console.print(f"Created {out}. Label it by hand: open the blame view on GitHub, follow the "
+                  f"history, then fill in gold.")
 
 
 @app.command()
