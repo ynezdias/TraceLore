@@ -181,8 +181,8 @@ def test_closes_claim_downgraded_when_issue_did_not_close_then(make_repo, tmp_pa
 def test_no_pr_note_points_to_block_change_pr(make_repo, tmp_path):
     r = make_repo()
     r._git("remote", "add", "origin", "https://github.com/a/b.git")
-    origin = r.commit({"app.py": "def f(x):\n    if x:\n        a()\n    b()\n"}, "Add f")
-    fix = r.commit({"app.py": "def f(x):\n    if x:\n        a()\n        b()\n"},
+    origin = r.commit({"app.py": "def f(x):\n    a()\n    y = 1\n    b()\n"}, "Add f")
+    fix = r.commit({"app.py": "def f(x):\n    a()\n    if x:\n        b()\n"},
                    "Only call b when x is set (#9)")
     pr = {"number": 9, "title": "Only call b when x is set", "body": "b() crashed without x",
           "merged_at": "2024-01-02T00:00:00Z", "html_url": "u9", "user": {"login": "ada"}}

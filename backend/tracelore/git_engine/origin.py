@@ -48,11 +48,16 @@ def find_origin(
     max_hops: int = MAX_HOPS,
     include_history: bool = True,
     classify: bool = True,
+    whole_file: bool = True,
 ) -> Origin:
     """Find the commit that gave lines [start, end] of `path` their current meaning.
 
     classify=False turns the cosmetic-commit classifier off (an evaluation ablation): the origin is
     then simply the commit `git blame -w -M -C -C` returns, after the repo's ignore-revs.
+
+    whole_file (v3) blames the whole file at each hop and keeps the selected lines, so git's move
+    and copy detection (-M, -C -C) sees whole blocks; whole_file=False blames only the selected
+    lines (v2 and earlier), which is faster on big files but misses most moves.
     """
     ignored: list[str] = load_ignore_revs(repo, rev)
     skipped: list[SkippedCommit] = []
@@ -62,7 +67,7 @@ def find_origin(
     for _ in range(max_hops + 1):
         # In Python/YAML, indentation is meaning, so don't let blame hide whitespace changes.
         lines = blame(repo, cur_path, cur_start, cur_end, rev=cur_rev, ignore_revs=ignored,
-                      ignore_whitespace=not is_indent_sensitive(cur_path))
+                      ignore_whitespace=not is_indent_sensitive(cur_path), whole_file=whole_file)
         sha = Counter(b.sha for b in lines).most_common(1)[0][0]
         own = [b for b in lines if b.sha == sha]
         path_then = own[0].orig_path or cur_path

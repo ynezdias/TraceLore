@@ -6,7 +6,7 @@ from typer.testing import CliRunner
 
 from tracelore import cli
 from tracelore.evaluation.live import live_markdown, summarize
-from tracelore.evaluation.synthetic import CASES, SPLITS, classifier_from_rev, run_all
+from tracelore.evaluation.synthetic import CASES, SPLITS, finder_from_rev, run_all
 from tracelore.evaluation.synthetic import summarize as synth_summary
 from tracelore.git_engine import origin as origin_module
 
@@ -44,9 +44,9 @@ def test_case_ids_are_unique_and_every_category_is_covered():
     assert {c.category for c in CASES} == {"cosmetic", "move", "block_change", "control"}
     assert sum(c.category == "control" for c in CASES) >= 10
     assert {c.split for c in CASES} <= set(SPLITS)
-    # The dev split is frozen: the 28 cases the v1 baseline and the v2 fix were measured on.
+    # Earlier splits are frozen: 28 dev cases (v1, v2) and the 34 v2 held-out cases (v3's dev).
     assert sum(c.split == "dev" for c in CASES) == 28
-    assert sum(c.split == "heldout" for c in CASES) >= 8
+    assert sum(c.split == "v2_heldout" for c in CASES) == 34
 
 
 def test_strong_baseline_blames_the_whole_file_so_moves_count(tmp_path):
@@ -55,14 +55,15 @@ def test_strong_baseline_blames_the_whole_file_so_moves_count(tmp_path):
     assert run_all(case, tmp_path)[0].correct["strong"]
 
 
-def test_classifier_from_rev_swaps_the_classifier_and_restores_it(tmp_path):
-    original = origin_module.classify_commit
+def test_finder_from_rev_swaps_the_origin_finder_and_restores_it(tmp_path):
+    original = origin_module.find_origin
     case = [c for c in CASES if c.id == "quote_style"]
-    with classifier_from_rev("HEAD") as sha:      # CI clones are shallow: HEAD always exists
-        assert len(sha) == 40 and origin_module.classify_commit is not original
+    with finder_from_rev("HEAD") as sha:      # CI clones are shallow: HEAD always exists
+        assert len(sha) == 40 and origin_module.find_origin is not original
         swapped = run_all(case, tmp_path / "a")
-    assert origin_module.classify_commit is original
+    assert origin_module.find_origin is original
     assert swapped[0].correct["tracelore"] and swapped[0].split == "dev"
+    assert swapped[0].tracelore_s > 0
 
 
 def test_eval_synthetic_cli_runs_a_subset_without_publishing(tmp_path):

@@ -10,12 +10,13 @@ from __future__ import annotations
 
 import csv
 import os
+import time
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
+from tracelore.git_engine import origin as origin_module
 from tracelore.git_engine.git import GitError, parse_line_porcelain, run_git
-from tracelore.git_engine.origin import find_origin
 
 
 @dataclass
@@ -28,6 +29,7 @@ class CaseResult:
     error: str = ""
     strong_sha: str = ""        # git blame -w -M -C -C (whole file)
     strong_irf_sha: str = ""    # the same plus the repo's .git-blame-ignore-revs, if any
+    tracelore_s: float = 0.0    # Origin Finder wall time (no line history)
 
     @property
     def strong_ok(self) -> bool:
@@ -93,12 +95,17 @@ def run_cases(rows: list[dict[str, str]]) -> list[CaseResult]:
         case_id = f"{Path(repo).name}:{path}:{start}-{end}"
         try:
             base = plain_blame_sha(repo, rev, path, start, end)
-            origin = find_origin(repo, path, start, end, rev=rev, include_history=False)
+            t0 = time.perf_counter()
+            # Looked up at call time so evaluation.synthetic.finder_from_rev can swap it.
+            origin = origin_module.find_origin(repo, path, start, end, rev=rev,
+                                               include_history=False)
+            elapsed = time.perf_counter() - t0
             results.append(CaseResult(
                 case_id, row["expected_sha"], base, origin.commit.sha, len(origin.skipped),
                 strong_sha=strong_blame_sha(repo, rev, path, start, end),
                 strong_irf_sha=strong_blame_sha(repo, rev, path, start, end,
-                                                ignore_revs_file=True)))
+                                                ignore_revs_file=True),
+                tracelore_s=elapsed))
         except (GitError, ValueError) as exc:
             results.append(CaseResult(case_id, row["expected_sha"], "", "", 0, str(exc)))
     return results

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import time
@@ -167,31 +168,42 @@ def blame_cmd(
 @app.command(name="eval-origin")
 def eval_origin(
     cases: Path = typer.Argument(..., exists=True, dir_okay=False, help="CSV of labeled lines"),
+    finder_rev: str = typer.Option(
+        "", help="Score the Origin Finder as of this git revision (v2: e94eec2)"),
 ) -> None:
     """Score the Origin Finder vs. plain git blame on hand-labeled lines (week 1 exit check)."""
+    from contextlib import nullcontext
+
+    from tracelore.evaluation.synthetic import finder_from_rev
+
     try:
-        results = run_cases(load_cases(cases))
-    except ValueError as exc:
+        with finder_from_rev(finder_rev) if finder_rev else nullcontext(""):
+            results = run_cases(load_cases(cases))
+    except (ValueError, GitError) as exc:
         console.print(f"[red]error:[/red] {exc}")
         raise typer.Exit(1) from exc
     if not results:
         console.print("[yellow]No cases found in the CSV.[/yellow]")
         raise typer.Exit(1)
 
-    table = Table(title="Origin accuracy: git blame baselines vs. TraceLore", title_justify="left")
+    title = "Origin accuracy: git blame baselines vs. TraceLore"
+    if finder_rev:
+        title += f" (Origin Finder as of {finder_rev})"
+    table = Table(title=title, title_justify="left")
     for col in ("Case", "Expected", "git blame", "-w -M -C -C", "+ ignore-revs", "TraceLore",
-                "Skipped"):
+                "Skipped", "TraceLore s"):
         table.add_column(col, overflow="fold")
     mark = {True: "[green]✓[/green]", False: "[red]✗[/red]"}
     for r in results:
         if r.error:
-            table.add_row(r.case_id, r.expected[:10], "[red]error[/red]", "", "", r.error, "")
+            table.add_row(r.case_id, r.expected[:10], "[red]error[/red]", "", "", r.error, "", "")
             continue
         table.add_row(r.case_id, r.expected[:10],
                       f"{mark[r.baseline_ok]} {r.baseline_sha[:10]}",
                       f"{mark[r.strong_ok]} {r.strong_sha[:10]}",
                       f"{mark[r.strong_irf_ok]} {r.strong_irf_sha[:10]}",
-                      f"{mark[r.tracelore_ok]} {r.tracelore_sha[:10]}", str(r.skipped))
+                      f"{mark[r.tracelore_ok]} {r.tracelore_sha[:10]}", str(r.skipped),
+                      f"{math.ceil(r.tracelore_s * 100) / 100:.2f}")
     console.print(table)
 
     n = len(results)
@@ -210,10 +222,10 @@ def eval_origin(
 def eval_synthetic(
     out: Path = typer.Option(Path("../eval/synthetic"), help="Where to write results.md/.json"),
     only: str = typer.Option("", help="Comma-separated case IDs (default: all)"),
-    split: str = typer.Option("", help="Only this split: dev or heldout (default: both)"),
-    classifier_rev: str = typer.Option(
-        "", help="Score TraceLore with the classifier from this git revision (v1: 26b922d). "
-                 "Results go to OUT/classifier-REV unless --out is given."),
+    split: str = typer.Option("", help="Only this split: dev, v2_heldout or v3_heldout"),
+    finder_rev: str = typer.Option(
+        "", help="Score the Origin Finder (origin.py and classifier.py) as of this git revision "
+                 "(v1: 26b922d, v2: e94eec2). Results go to OUT/finder-REV unless --out is given."),
 ) -> None:
     """Synthetic origin benchmark: scripted histories with known origins, plus logic-change
     controls, scored for plain git blame, git blame -w -M -C -C and TraceLore. No LLM."""
@@ -222,7 +234,7 @@ def eval_synthetic(
     from tracelore.evaluation.synthetic import (
         CASES,
         SPLITS,
-        classifier_from_rev,
+        finder_from_rev,
         results_markdown,
         run_all,
         summarize,
@@ -235,13 +247,13 @@ def eval_synthetic(
     cases = [c for c in CASES if (not wanted or c.id in wanted) and (not split or c.split == split)]
     if unknown := wanted - {c.id for c in cases}:
         raise typer.BadParameter(f"unknown cases (or not in --split): {', '.join(sorted(unknown))}")
-    if classifier_rev and out == Path("../eval/synthetic"):
-        out = out / f"classifier-{classifier_rev}"
+    if finder_rev and out == Path("../eval/synthetic"):
+        out = out / f"finder-{finder_rev}"
     console.print(f"Building {len(cases)} scripted histories...")
-    ctx = classifier_from_rev(classifier_rev) if classifier_rev else nullcontext("")
+    ctx = finder_from_rev(finder_rev) if finder_rev else nullcontext("")
     with ctx as sha:
         results = run_all(cases)
-    label = (f"`classify_commit` as of {classifier_rev} ({sha[:7]})" if classifier_rev
+    label = (f"Origin Finder as of {finder_rev} ({sha[:7]})" if finder_rev
              else "this checkout")
     summary = summarize(results)
     md = results_markdown(results, summary, classifier=label)
@@ -562,6 +574,76 @@ def bench_live(
     (out / f"live-{stamp}.md").write_text(md, encoding="utf-8")
     console.print(md, markup=False)
     console.print(f"[dim]Saved {out / f'live-{stamp}.json'}[/dim]")
+
+
+@bench.command("origin-time")
+def bench_origin_time(
+    lines: Path = typer.Argument(..., exists=True, dir_okay=False,
+                                 help="File of path:start[-end] targets, one per line"),
+    repo: Path = typer.Option(Path("."), "--repo", help="Local clone"),
+    rev: str = typer.Option("HEAD", "--rev", help="Revision to investigate at (pin it)"),
+    baseline_rev: str = typer.Option("e94eec2", help="Origin Finder version to compare with"),
+    runs: int = typer.Option(3, min=1, help="Timed runs per line and version (median kept)"),
+    out: Path = typer.Option(Path("../eval/results/origin_time.md"), help="Markdown table"),
+) -> None:
+    """Origin Finder runtime on real lines: this checkout vs. an older version (default v2,
+    which blamed only the selected lines; v3 blames whole files). No model, no network."""
+    import statistics
+
+    from tracelore.evaluation.live import load_targets
+    from tracelore.evaluation.synthetic import finder_from_rev
+    from tracelore.git_engine import origin as origin_module
+
+    targets = load_targets(lines)
+    repo_s = str(Path(os.path.expanduser(str(repo))))
+
+    def measure() -> list[tuple[float, str]]:
+        rows = []
+        for path, start, end in targets:
+            times, sha = [], ""
+            for _ in range(runs):
+                t0 = time.perf_counter()
+                sha = origin_module.find_origin(repo_s, path, start, end, rev=rev,
+                                                include_history=False).commit.sha
+                times.append(time.perf_counter() - t0)
+            rows.append((statistics.median(times), sha))
+        return rows
+
+    console.print(f"Timing {len(targets)} lines x {runs} runs, this checkout...")
+    new = measure()
+    console.print(f"... and the Origin Finder as of {baseline_rev}")
+    with finder_from_rev(baseline_rev) as base_sha:
+        old = measure()
+
+    def up(x: float) -> str:
+        return f"{math.ceil(x * 100) / 100:.2f}"
+
+    sizes = [len(_file_lines(repo_s, rev, path)) for path, _, _ in targets]
+    md = [f"# Origin Finder runtime: {baseline_rev} vs. this checkout", "",
+          f"`tracelore bench origin-time` on {len(targets)} lines of `{repo.name}` at `{rev}`: "
+          f"median of {runs} runs per line, no line history, seconds rounded up. "
+          f"Old: Origin Finder as of {base_sha[:7]} (blames only the selected lines). "
+          "New: this checkout (blames the whole file at each hop).", "",
+          "| Line | File lines | Old s | New s | Same origin |", "|---|---|---|---|---|"]
+    for (path, start, end), n, (t_old, s_old), (t_new, s_new) in zip(
+            targets, sizes, old, new, strict=True):
+        where = f"{path}:{start}" + (f"-{end}" if end != start else "")
+        md.append(f"| `{where}` | {n} | {up(t_old)} | {up(t_new)} | "
+                  f"{'yes' if s_old == s_new else f'no ({s_old[:7]} -> {s_new[:7]})'} |")
+    t_old_all, t_new_all = [t for t, _ in old], [t for t, _ in new]
+    md += ["", f"Total: old {up(sum(t_old_all))} s, new {up(sum(t_new_all))} s. "
+               f"Median per line: old {up(statistics.median(t_old_all))} s, "
+               f"new {up(statistics.median(t_new_all))} s. "
+               f"Slowest line: old {up(max(t_old_all))} s, new {up(max(t_new_all))} s.", ""]
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("\n".join(md), encoding="utf-8")
+    console.print("\n".join(md), markup=False)
+
+
+def _file_lines(repo: str, rev: str, path: str) -> list[str]:
+    from tracelore.git_engine.git import run_git
+
+    return run_git(repo, ["show", f"{rev}:{path}"]).splitlines()
 
 
 @bench.command("judge-live")

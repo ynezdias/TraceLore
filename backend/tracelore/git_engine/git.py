@@ -68,15 +68,22 @@ def blame(
     ignore_revs: Iterable[str] = (),
     detect_moves: bool = True,
     ignore_whitespace: bool = True,
+    whole_file: bool = False,
 ) -> list[BlameLine]:
     """Blame lines [start, end] of `path` at `rev`.
 
     -w ignores whitespace; -M follows lines moved within the file; -C -C follows lines copied or
     moved from other files changed in the same commit (or the commit creating the file).
+
+    whole_file blames every line and then keeps [start, end]. git only detects a moved or copied
+    block of at least 20 (-M) or 40 (-C) alphanumeric characters, counted over the lines it is
+    asked about, so `-L` on one or two lines hides most moves; the whole file doesn't.
     """
     if start < 1 or end < start:
         raise ValueError(f"invalid line range {start},{end}")
-    args = ["blame", "--line-porcelain", "-L", f"{start},{end}"]
+    args = ["blame", "--line-porcelain"]
+    if not whole_file:
+        args += ["-L", f"{start},{end}"]
     if ignore_whitespace:
         args.append("-w")
     if detect_moves:
@@ -84,7 +91,12 @@ def blame(
     for sha in ignore_revs:
         args += ["--ignore-rev", sha]
     args += [rev, "--", path]
-    return parse_line_porcelain(run_git(repo, args))
+    lines = parse_line_porcelain(run_git(repo, args))
+    if whole_file:
+        lines = [b for b in lines if start <= b.final_line <= end]
+        if not lines:
+            raise GitError(f"{path} has no lines {start}-{end} at {rev}")
+    return lines
 
 
 def parse_line_porcelain(output: str) -> list[BlameLine]:

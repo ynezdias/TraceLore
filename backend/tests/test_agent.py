@@ -194,8 +194,8 @@ def test_only_concrete_gaps_start_the_agent():
 def test_block_change_without_a_pr_is_a_gap(make_repo, tmp_path):
     r = make_repo()
     r._git("remote", "add", "origin", "https://github.com/a/b.git")
-    r.commit({"app.py": "def f(x):\n    if x:\n        a()\n    b()\n"}, "Add f (#3)")
-    r.commit({"app.py": "def f(x):\n    if x:\n        a()\n        b()\n"}, "Only call b if x")
+    r.commit({"app.py": "def f(x):\n    a()\n    y = 1\n    b()\n"}, "Add f (#3)")
+    r.commit({"app.py": "def f(x):\n    a()\n    if x:\n        b()\n"}, "Only call b if x")
     gh = FakeGitHub({}).client(tmp_path)
     origin = find_origin(r.root, "app.py", 4, 4)
     assert origin.structural

@@ -16,19 +16,23 @@ Three systems answer every case:
 No model and no network: the histories are generated, so the results are exact and repeatable
 (commit dates are fixed, so the SHAs are too).
 
-Splits: "dev" cases (the first 28) were written before the v2 classifier fix and motivated it;
-"heldout" cases were written after that fix and are never used to tune the classifier. Results are
-reported per split. `classifier_from_rev` runs the Origin Finder with the classifier as it was at
-an older commit (v1 is 26b922d), so v1 and v2 can be compared on the same cases.
+Splits: "dev" cases (the first 28) were written before the v2 classifier fix and motivated it.
+"v2_heldout" cases (34) were written after v2 and never used to tune it; v3 was then built on
+them, so for v3 they are dev cases too. "v3_heldout" cases were written and committed after v3,
+before v3 was run on them, and are never used for tuning. Results are reported per split.
+`finder_from_rev` runs the Origin Finder (origin.py and classifier.py) as it was at an older
+commit (v1 is 26b922d, v2 is e94eec2), so versions can be compared on the same cases.
 """
 
 from __future__ import annotations
 
 import importlib.util
+import math
 import os
 import subprocess
 import sys
 import tempfile
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
@@ -38,7 +42,6 @@ from typing import Any
 from tracelore.evaluation.origin_check import plain_blame_sha
 from tracelore.git_engine import origin as origin_module
 from tracelore.git_engine.git import GitError, parse_line_porcelain, run_git
-from tracelore.git_engine.origin import find_origin
 
 SYSTEMS = ["plain", "strong", "strong_irf", "tracelore"]
 SYSTEM_NAMES = {
@@ -54,8 +57,10 @@ CATEGORIES = {
     "control": "Controls: a real logic change (gold: that change)",
 }
 SPLITS = {
-    "dev": "Dev cases (written before the v2 fix; the fix was made on these)",
-    "heldout": "Held-out cases (written after the v2 fix; never used for tuning)",
+    "dev": "Dev cases (written before v2; v1 and v2 were tuned on these)",
+    "v2_heldout": "v2 held-out cases (written after v2, never used to tune it; v3 was tuned on "
+                  "these)",
+    "v3_heldout": "v3 held-out cases (written after v3; never used for tuning)",
 }
 
 
@@ -128,6 +133,7 @@ class CaseResult:
     correct: dict[str, bool]
     tracelore_skipped: int = 0
     tracelore_structural: int = 0
+    tracelore_s: float = 0.0          # Origin Finder wall time for this case (repo already built)
     error: str = ""
 
 
@@ -937,7 +943,7 @@ def hk_change_then_black(r: SynthRepo):
 
 
 def _h(id_: str, category: str, description: str, build) -> Case:
-    return Case(id_, category, description, build, split="heldout")
+    return Case(id_, category, description, build, split="v2_heldout")
 
 
 CASES += [
@@ -1043,7 +1049,9 @@ def run_case(case: Case, workdir: Path) -> CaseResult:
     result = CaseResult(case.id, case.category, case.description, case.split, path, line, gold,
                         {}, {})
     try:
-        origin = find_origin(repo, path, line, line, include_history=False)
+        t0 = time.perf_counter()
+        origin = origin_module.find_origin(repo, path, line, line, include_history=False)
+        result.tracelore_s = time.perf_counter() - t0
         result.predicted = {
             "plain": plain_blame_sha(str(repo), "HEAD", path, line, line),
             "strong": strong_blame_sha(repo, path, line),
@@ -1067,28 +1075,39 @@ def run_all(cases: list[Case] | None = None, workdir: Path | None = None) -> lis
 
 
 @contextmanager
-def classifier_from_rev(rev: str, repo: Path | str = ".") -> Iterator[str]:
-    """Run the Origin Finder with `classify_commit` as it was at git revision `rev` of this
-    project (e.g. the v1 classifier). Yields the full SHA of `rev`."""
+def finder_from_rev(rev: str, repo: Path | str = ".") -> Iterator[str]:
+    """Run the Origin Finder as it was at git revision `rev` of this project: its `origin.py`
+    and `classifier.py` (v1 is 26b922d, v2 is e94eec2). Yields the full SHA of `rev`. The git
+    wrappers (git.py, diff.py) stay current; their interfaces are unchanged since v1."""
     sha = run_git(repo, ["rev-parse", "--verify", f"{rev}^{{commit}}"]).strip()
-    source = run_git(repo, ["show", f"{sha}:backend/tracelore/git_engine/classifier.py"])
-    with tempfile.TemporaryDirectory(prefix="tracelore-classifier-") as d:
-        f = Path(d) / f"classifier_{sha[:10]}.py"
-        f.write_text(source, encoding="utf-8")
-        spec = importlib.util.spec_from_file_location(f.stem, f)
-        assert spec and spec.loader
-        mod = importlib.util.module_from_spec(spec)
-        sys.modules[f.stem] = mod      # dataclasses need the module registered
+    with tempfile.TemporaryDirectory(prefix="tracelore-finder-") as d:
+        classifier = _load_module_at(repo, sha, "classifier", Path(d))
+        origin = _load_module_at(repo, sha, "origin", Path(d))
         try:
-            spec.loader.exec_module(mod)
-            saved = origin_module.classify_commit
-            origin_module.classify_commit = mod.classify_commit
+            # The old origin.py imported today's classifier; point it at the old one.
+            for name in ("Verdict", "classify_commit", "is_indent_sensitive"):
+                setattr(origin, name, getattr(classifier, name))
+            saved = origin_module.find_origin
+            origin_module.find_origin = origin.find_origin
             try:
                 yield sha
             finally:
-                origin_module.classify_commit = saved
+                origin_module.find_origin = saved
         finally:
-            sys.modules.pop(f.stem, None)
+            for mod in (classifier, origin):
+                sys.modules.pop(mod.__name__, None)
+
+
+def _load_module_at(repo: Path | str, sha: str, name: str, tmp: Path) -> Any:
+    source = run_git(repo, ["show", f"{sha}:backend/tracelore/git_engine/{name}.py"])
+    f = tmp / f"{name}_{sha[:10]}.py"
+    f.write_text(source, encoding="utf-8")
+    spec = importlib.util.spec_from_file_location(f.stem, f)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[f.stem] = mod      # dataclasses need the module registered
+    spec.loader.exec_module(mod)
+    return mod
 
 
 def _by_category(results: list[CaseResult]) -> dict[str, dict[str, Any]]:
@@ -1112,7 +1131,16 @@ def summarize(results: list[CaseResult]) -> dict[str, Any]:
         "tracelore_missed": [r.id for r in results
                              if r.category != "control" and not r.correct["tracelore"]],
         "errors": [r.id for r in results if r.error],
+        # Origin Finder wall time over the cases (repos already built), rounded up.
+        "tracelore_seconds": _up(sum(r.tracelore_s for r in results), 2),
+        "tracelore_seconds_max": _up(max((r.tracelore_s for r in results), default=0.0), 3),
     }
+
+
+def _up(x: float, places: int) -> float:
+    """Round up, so a reported time is never smaller than the measured one."""
+    f = 10 ** places
+    return math.ceil(x * f) / f
 
 
 def _pct(n: int, total: int) -> str:
@@ -1164,6 +1192,11 @@ def results_markdown(results: list[CaseResult], summary: dict[str, Any],
     if summary["tracelore_missed"]:
         lines += ["", "TraceLore missed the origin in: "
                   + ", ".join(f"`{c}`" for c in summary["tracelore_missed"]) + "."]
+    if "tracelore_seconds" in summary:
+        n = summary["by_category"]["all"]["cases"]
+        lines += ["", f"Origin Finder time: {summary['tracelore_seconds']:.2f} s over {n} cases "
+                      f"(slowest case {summary['tracelore_seconds_max']:.3f} s), rounded up; "
+                      "small scripted repos, so this mostly measures git process start-up."]
     return "\n".join(lines) + "\n"
 
 

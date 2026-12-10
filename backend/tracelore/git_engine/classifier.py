@@ -17,6 +17,7 @@ from pygments.util import ClassNotFound
 
 from tracelore.git_engine.diff import FileChange, Hunk, commit_changes, find_change
 from tracelore.git_engine.git import GitError, run_git
+from tracelore.git_engine.pysyntax import map_unchanged_lines
 
 COSMETIC = "cosmetic"
 MEANINGFUL = "meaningful"
@@ -29,6 +30,12 @@ _FORMAT_MSG = re.compile(
 )
 # Languages where leading whitespace is syntax: re-indenting can change which block a line is in.
 INDENT_SENSITIVE = (".py", ".pyi", ".yml", ".yaml")
+PYTHON = (".py", ".pyi")
+# A line that only imports a name: its text is its meaning, wherever it sits in the import block.
+_IMPORT_LINE = re.compile(
+    r"^\s*(import\s+\S|from\s+\S+\s+import\s|#include\s|using\s+[\w.]+\s*;"
+    r"|(const|let|var)\s+[\w{}\s,]+=\s*require\()"
+)
 # Languages where Prettier adds or drops statement-ending semicolons without changing behavior.
 SEMICOLON_OPTIONAL = (".js", ".jsx", ".ts", ".tsx")
 _CLOSERS = (")", "]", "}")
@@ -40,8 +47,10 @@ class Verdict:
     kind: str                     # COSMETIC or MEANINGFUL
     reason: str
     hints: list[str] = field(default_factory=list)   # weak signals, shown to the user
-    # Set when the lines were moved here from another file: (old path, old line numbers).
-    # The Origin Finder continues from that file at the commit's parent.
+    # Set when the commit's parent has the same code at known lines: (old path, old line
+    # numbers). The Origin Finder continues from there at the commit's parent. Used for moves
+    # between files, imports reordered within a file, and Python statements with the same
+    # syntax tree (git's own line mapping loses lines when a formatter splits or joins them).
     moved_from: tuple[str, list[int]] | None = None
 
     @property
@@ -70,6 +79,24 @@ def classify_commit(repo: Path | str, sha: str, path: str, lines: set[int]) -> V
             return Verdict(COSMETIC, f"file renamed from {change.old_path}", hints)
         return Verdict(MEANINGFUL, "lines not in a changed hunk", hints)
 
+    old_path = change.old_path or path
+    selected = _selected_text(hunks, lines)
+    has_code = bool(selected) and all(code_tokens(t, path) for t in selected.values())
+    parsed = None   # Python: whether both versions of the file parse
+    if path.endswith(PYTHON) and has_code:
+        old_text = _file_at(repo, f"{sha}^", old_path)
+        new_text = _file_at(repo, sha, path)
+        if old_text is not None and new_text is not None:
+            mapping, parsed = map_unchanged_lines(old_text, new_text, set(selected))
+            if mapping:
+                return Verdict(COSMETIC, "formatting only (same Python syntax tree)", hints,
+                               moved_from=(old_path, sorted(set(mapping.values()))))
+
+    moved_import = _find_moved_imports(change, selected)
+    if moved_import:
+        return Verdict(COSMETIC, "imports reordered (same import lines)", hints,
+                       moved_from=(old_path, moved_import))
+
     if all(not h.removed for h in hunks):
         moved = _find_move_source(changes, change, hunks, lines, path)
         if moved:
@@ -78,6 +105,14 @@ def classify_commit(repo: Path | str, sha: str, path: str, lines: set[int]) -> V
         return Verdict(MEANINGFUL, "lines introduced by this commit", hints)
 
     if is_indent_sensitive(path) and _selected_lines_reindented(hunks, lines):
+        if parsed:
+            # Both versions parse and the trees differ, so this isn't a formatter run, whatever
+            # the commit message says. A new block around the lines (try:, with, if, a class)
+            # keeps their text's meaning inside it; the same lines re-indented with nothing
+            # added or removed around them change which block runs them.
+            if _only_reindented(hunks):
+                return Verdict(MEANINGFUL, "re-indented out of or into an existing block", hints)
+            return Verdict(STRUCTURAL, "re-indented into a different block", hints)
         if hints:
             return Verdict(COSMETIC, "re-indented by a formatter", hints)
         return Verdict(STRUCTURAL, "re-indented into a different block", hints)
@@ -94,7 +129,6 @@ def classify_commit(repo: Path | str, sha: str, path: str, lines: set[int]) -> V
     # change meaning in JS (automatic semicolon insertion), so neither is safe on its own.
     if hints:
         semis = path.endswith(SEMICOLON_OPTIONAL)
-        old_path = change.old_path or path
         new_text = _file_at(repo, sha, path)
         old_text = _file_at(repo, f"{sha}^", old_path)
         if all(_tokens_equal(h, path, lenient=True, semicolons=semis,
@@ -138,6 +172,45 @@ def _find_move_source(
         else:
             return other.old_path, mapped
     return None
+
+
+def _selected_text(hunks: list[Hunk], lines: set[int]) -> dict[int, str]:
+    """The selected lines that these hunks added, by line number, skipping blank lines."""
+    out = {}
+    for h in hunks:
+        for n in lines:
+            if h.new_start <= n < h.new_start + h.new_count:
+                text = h.added[n - h.new_start]
+                if text.strip():
+                    out[n] = text
+    return out
+
+
+def _find_moved_imports(change: FileChange, selected: dict[int, str]) -> list[int] | None:
+    """If every selected line is an import line that this commit removed elsewhere in the same
+    file with exactly the same text (an import sorter reordering lines), return the old line
+    numbers. git's -M can't see these: a single import line is below its 20-character minimum."""
+    if not selected or not all(_IMPORT_LINE.match(t) for t in selected.values()):
+        return None
+    removed = [(h.old_start + i, text.rstrip()) for h in change.hunks
+               for i, text in enumerate(h.removed)]
+    added = [text.rstrip() for h in change.hunks for text in h.added]
+    old_lines = []
+    for text in selected.values():
+        key = text.rstrip()
+        matches = [n for n, t in removed if t == key]
+        # Moved, not duplicated: the line left as many times as it arrived.
+        if not matches or len(matches) != added.count(key):
+            return None
+        old_lines.append(matches[0])
+    return sorted(old_lines)
+
+
+def _only_reindented(hunks: list[Hunk]) -> bool:
+    """True if every changed line in these hunks is the same text at a different indent."""
+    removed = sorted(t.strip() for h in hunks for t in h.removed if t.strip())
+    added = sorted(t.strip() for h in hunks for t in h.added if t.strip())
+    return removed == added
 
 
 def _line_key(text: str, path: str) -> list[str]:
