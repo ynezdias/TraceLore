@@ -47,6 +47,8 @@ def test_case_ids_are_unique_and_every_category_is_covered():
     # Earlier splits are frozen: 28 dev cases (v1, v2) and the 34 v2 held-out cases (v3's dev).
     assert sum(c.split == "dev" for c in CASES) == 28
     assert sum(c.split == "v2_heldout" for c in CASES) == 34
+    # v3's held-out set, committed (38 cases) before v3 was run on it.
+    assert sum(c.split == "v3_heldout" for c in CASES) == 38
 
 
 def test_strong_baseline_blames_the_whole_file_so_moves_count(tmp_path):

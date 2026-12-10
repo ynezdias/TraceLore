@@ -1016,6 +1016,625 @@ CASES += [
 ]
 
 
+# -- v3 held-out cases (written and committed after Origin Finder v3 in 8a0d921, before v3 was
+# run on them; never used for tuning) -----------------------------------------------------------
+
+PY3 = '''import json
+import logging
+import re
+
+from decimal import Decimal
+
+TAX_RATE = Decimal("0.0825")
+SKU_PATTERN = re.compile(r"^[A-Z]{3}-\\d{4}$")
+DISCOUNTS = {"WELCOME10": 10, "VIP": 20}
+log = logging.getLogger(__name__)
+
+
+def subtotal(lines):
+    \'\'\'Sum the price of every non-gift line.\'\'\'
+    total = Decimal(0)
+    for line in lines:
+        if line.get("gift"):
+            continue
+        total += Decimal(line["price"]) * line["qty"]
+    return total
+
+
+def tax(amount, exempt=False):
+    if exempt:
+        return Decimal(0)
+    return (amount * TAX_RATE).quantize(Decimal("0.01"))
+
+
+def valid_sku(sku):
+    return bool(SKU_PATTERN.match(sku))
+
+
+def apply_discounts(lines, codes):
+    applied = []
+    for code in codes:
+        if code in DISCOUNTS:
+            applied.append(code)
+            log.info("discount %s applied", code)
+    return applied
+
+
+def dump(order):
+    return json.dumps(order, sort_keys=True, default=str)
+'''
+
+DESCRIBE_LONG = ('\n\ndef describe(order):\n    return "order " + str(order["id"]) + " for " + '
+                 'order["customer"] + " totals " + str(subtotal(order["lines"]))\n')
+DESCRIBE_BLACK = ('\n\ndef describe(order):\n    return (\n        "order "\n'
+                  '        + str(order["id"])\n        + " for "\n        + order["customer"]\n'
+                  '        + " totals "\n        + str(subtotal(order["lines"]))\n    )\n')
+PAIR_LONG = ('\n\ndef load_pair(a, b):\n    with open(a, encoding="utf-8") as fa, open(b, '
+             'encoding="utf-8") as fb, open(a + ".lock", "w") as lock:\n'
+             '        lock.write("1")\n        return fa.read(), fb.read()\n')
+PAIR_BLACK = ('\n\ndef load_pair(a, b):\n    with (\n        open(a, encoding="utf-8") as fa,\n'
+              '        open(b, encoding="utf-8") as fb,\n        open(a + ".lock", "w") as lock,\n'
+              '    ):\n        lock.write("1")\n        return fa.read(), fb.read()\n')
+REPORT_ONE = ('\n\ndef report(order, total):\n    log.info("order %s: %d lines, total %s", '
+              'order["id"], len(order["lines"]), total)\n')
+REPORT_SPLIT = ('\n\ndef report(order, total):\n    log.info(\n'
+                '        "order %s: %d lines, total %s",\n        order["id"],\n'
+                '        len(order["lines"]),\n        total,\n    )\n')
+CART = '''
+
+class Cart:
+    def __init__(self):
+        self.lines = []
+
+    def add(self, sku, price, qty=1):
+        if not valid_sku(sku):
+            raise ValueError(f"bad sku: {sku}")
+        self.lines.append({"sku": sku, "price": price, "qty": qty})
+'''
+RECEIPT = '''
+
+def receipt(order):
+    rows = []
+    for line in order["lines"]:
+        name = line.get("name", line["sku"])
+        price = Decimal(line["price"])
+        rows.append(f"{name:<30}{line['qty']:>4} x {price:>8}")
+    total = subtotal(order["lines"])
+    rows.append("-" * 46)
+    rows.append(f"{'Subtotal':<38}{total:>8}")
+    rows.append(f"{'Tax':<38}{tax(total):>8}")
+    rows.append(f"{'Total':<38}{total + tax(total):>8}")
+    if order.get("note"):
+        rows.append("")
+        rows.append(order["note"])
+    return "\\n".join(rows)
+'''
+FINALIZE = '''
+
+def finalize(order):
+    order["total"] = subtotal(order["lines"])
+    order["lines"] = [x for x in order["lines"] if not x.get("gift")]
+    return order
+'''
+CHECKOUT_SCRIPT = '''import sys
+
+from orders import subtotal
+
+lines = [{"price": "9.99", "qty": int(a)} for a in sys.argv[1:]]
+print(subtotal(lines))
+'''
+CHECKOUT_MAIN = '''import sys
+
+from orders import subtotal
+
+
+def main():
+    lines = [{"price": "9.99", "qty": int(a)} for a in sys.argv[1:]]
+    print(subtotal(lines))
+
+
+if __name__ == "__main__":
+    main()
+'''
+
+JS3 = """const RATE = 0.0825
+
+export const DEFAULTS = { currency: 'USD', locale: 'en-US', rounding: 2 }
+
+export const withTax = amount => Math.round(amount * (1 + RATE) * 100) / 100
+
+export function countPaid(lines) {
+  return lines
+    .filter(l => !l.gift)
+    .length
+}
+
+export function total(lines) {
+  return lines.filter(l => !l.gift).reduce((sum, l) => sum + l.price * l.qty, 0)
+}
+"""
+
+TS3 = """export function parseAmount(text: string): number {
+  const cleaned = text.replace(/[$,]/g, '')
+  const value = Number.parseFloat(cleaned)
+  if (Number.isNaN(value)) throw new Error(`not an amount: ${text}`)
+  return Math.round(value * 100)
+}
+
+export function formatAmount(cents: number): string {
+  const dollars = (cents / 100).toFixed(2)
+  return `$${dollars.replace(/\\B(?=(\\d{3})+(?!\\d))/g, ',')}`
+}
+"""
+
+GO3 = """package billing
+
+import (
+\t"strings"
+\t"fmt"
+)
+
+func Label(name string, cents int) string {
+\treturn fmt.Sprintf("%s: %d", strings.ToUpper(name), cents)
+}
+
+func Cents(dollars float64) int {
+\trounded := int(dollars*100 + 0.5)
+\tif rounded < 0 {
+\t\treturn 0
+\t}
+\treturn rounded
+}
+"""
+
+RS3 = """pub fn add(a:i32,b:i32)->i32{a+b}
+
+pub fn clamp(v:i32,lo:i32,hi:i32)->i32{if v<lo{lo}else if v>hi{hi}else{v}}
+"""
+RS3_FMT = """pub fn add(a: i32, b: i32) -> i32 {
+    a + b
+}
+
+pub fn clamp(v: i32, lo: i32, hi: i32) -> i32 {
+    if v < lo {
+        lo
+    } else if v > hi {
+        hi
+    } else {
+        v
+    }
+}
+"""
+
+YAML3 = """name: ci
+on: [push]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: make test
+"""
+
+
+def _y4(text: str) -> str:
+    """The same YAML with 4-space instead of 2-space indentation."""
+    return "\n".join(" " * (2 * (len(ln) - len(ln.lstrip(" ")))) + ln.lstrip(" ")
+                     for ln in text.split("\n"))
+
+
+def _base3(r: SynthRepo, files: dict[str, str] | None = None,
+           message: str = "Add order totals") -> str:
+    r.commit({"README.md": "# shop\n"}, "Initial commit")
+    return r.commit(files or {"orders.py": PY3}, message)
+
+
+def _imports(first: str) -> str:
+    return _sub(PY3, "import json\nimport logging\nimport re\n", first)
+
+
+# cosmetic
+
+
+def v_isort_reorder(r: SynthRepo):
+    gold = _base3(r, {"orders.py": _imports("import re\nimport json\nimport logging\n")})
+    r.commit({"orders.py": PY3}, "Run isort")
+    return "orders.py", "import logging", gold
+
+
+def v_isort_merge(r: SynthRepo):
+    two = "from decimal import Decimal\nfrom decimal import ROUND_HALF_UP\n"
+    gold = _base3(r, {"orders.py": _sub(PY3, "from decimal import Decimal\n", two)})
+    r.commit({"orders.py": _sub(PY3, "from decimal import Decimal\n",
+                                "from decimal import ROUND_HALF_UP, Decimal\n")}, "isort")
+    return "orders.py", "from decimal import ROUND_HALF_UP, Decimal", gold
+
+
+def v_isort_section(r: SynthRepo):
+    mixed = _imports("import json\nimport requests\nimport logging\nimport re\n")
+    gold = _base3(r, {"orders.py": mixed})
+    r.commit({"orders.py": _sub(PY3, "from decimal import Decimal\n",
+                                "from decimal import Decimal\n\nimport requests\n")},
+             "Sort imports into sections")
+    return "orders.py", "import requests", gold
+
+
+def v_isort_split_combined(r: SynthRepo):
+    gold = _base3(r, {"orders.py": _imports("import json, logging, re\n")})
+    r.commit({"orders.py": PY3}, "isort: one import per line")
+    return "orders.py", "import re", gold
+
+
+def v_black_parens_return(r: SynthRepo):
+    gold = _base3(r, {"orders.py": PY3 + DESCRIBE_LONG})
+    r.commit({"orders.py": PY3 + DESCRIBE_BLACK}, "Format with black")
+    return "orders.py", '+ order["customer"]', gold
+
+
+def v_black_parens_with(r: SynthRepo):
+    gold = _base3(r, {"orders.py": PY3 + PAIR_LONG})
+    r.commit({"orders.py": PY3 + PAIR_BLACK}, "black --target-version py310")
+    return "orders.py", 'open(b, encoding="utf-8") as fb,', gold
+
+
+def v_magic_trailing_comma(r: SynthRepo):
+    gold = _base3(r, {"orders.py": PY3 + REPORT_ONE})
+    r.commit({"orders.py": PY3 + REPORT_SPLIT}, "ruff format")
+    return "orders.py", 'len(order["lines"]),', gold
+
+
+def v_docstring_quotes(r: SynthRepo):
+    gold = _base3(r)
+    r.commit({"orders.py": _sub(PY3, "\'\'\'Sum the price of every non-gift line.\'\'\'",
+                                '"""Sum the price of every non-gift line."""')},
+             "Use double-quoted docstrings")
+    return "orders.py", "Sum the price of every non-gift line.", gold
+
+
+def v_prettier_arrow_parens(r: SynthRepo):
+    gold = _base3(r, {"cart.js": JS3}, "Add cart helpers")
+    r.commit({"cart.js": JS3.replace("amount =>", "(amount) =>").replace("l =>", "(l) =>")},
+             "Upgrade prettier to 2.x")
+    return "cart.js", "export const withTax = (amount) =>", gold
+
+
+def v_prettier_object_wrap(r: SynthRepo):
+    gold = _base3(r, {"cart.js": JS3}, "Add cart helpers")
+    r.commit({"cart.js": _sub(JS3, "{ currency: 'USD', locale: 'en-US', rounding: 2 }",
+                              "{\n  currency: 'USD',\n  locale: 'en-US',\n  rounding: 2,\n}")},
+             "Run prettier")
+    return "cart.js", "locale: 'en-US',", gold
+
+
+def v_prettier_join(r: SynthRepo):
+    gold = _base3(r, {"cart.js": JS3}, "Add cart helpers")
+    r.commit({"cart.js": _sub(JS3, "  return lines\n    .filter(l => !l.gift)\n    .length\n",
+                              "  return lines.filter(l => !l.gift).length\n")}, "prettier")
+    return "cart.js", "return lines.filter(l => !l.gift).length", gold
+
+
+def v_gofmt_imports(r: SynthRepo):
+    gold = _base3(r, {"billing.go": GO3}, "Add billing labels")
+    r.commit({"billing.go": _sub(GO3, '\t"strings"\n\t"fmt"\n', '\t"fmt"\n\t"strings"\n')},
+             "gofmt")
+    return "billing.go", '\t"strings"', gold
+
+
+def v_rustfmt(r: SynthRepo):
+    gold = _base3(r, {"math.rs": RS3}, "Add add and clamp")
+    r.commit({"math.rs": RS3_FMT}, "cargo fmt")
+    return "math.rs", "} else if v > hi {", gold
+
+
+def v_yaml_reindent(r: SynthRepo):
+    gold = _base3(r, {"ci.yml": YAML3}, "Add CI")
+    r.commit({"ci.yml": _y4(YAML3)}, "Format YAML with prettier")
+    return "ci.yml", "- run: make test", gold
+
+
+def v_rename_then_bot_ws(r: SynthRepo):
+    gold = _base3(r, {"orders.py": _sub(PY3, 'TAX_RATE = Decimal("0.0825")\n',
+                                        'TAX_RATE = Decimal("0.0825")   \n')})
+    r.mv("orders.py", "shop/orders.py", "Move orders into the shop package")
+    r.commit({"shop/orders.py": PY3}, "Strip trailing whitespace",
+             author="pre-commit-ci[bot] <bot@example.com>")
+    return "shop/orders.py", "TAX_RATE = Decimal(", gold
+
+
+# moves
+
+
+def v_function_to_new_module(r: SynthRepo):
+    gold = _base3(r)
+    fn = "\n\ndef valid_sku(sku):\n    return bool(SKU_PATTERN.match(sku))\n"
+    r.commit({"orders.py": _sub(PY3, fn, "").replace("import re\n", "import re\n\nfrom skus "
+                                                     "import valid_sku\n", 1),
+              "skus.py": "import re\n\nSKU_PATTERN = re.compile(r\"^[A-Z]{3}-\\d{4}$\")\n" + fn},
+             "Move SKU validation into its own module")
+    return "skus.py", "return bool(SKU_PATTERN.match(sku))", gold
+
+
+def v_class_within_file(r: SynthRepo):
+    gold = _base3(r, {"orders.py": PY3 + CART})
+    r.commit({"orders.py": PY3 + CART + RECEIPT}, "Add receipts")
+    r.commit({"orders.py": PY3 + RECEIPT + CART}, "Put Cart at the end of the module")
+    return "orders.py", 'raise ValueError(f"bad sku: {sku}")', gold
+
+
+def v_ts_function_across_files(r: SynthRepo):
+    gold = _base3(r, {"money.ts": TS3}, "Add amount parsing")
+    parse, _, fmt = TS3.partition("\nexport function formatAmount")
+    r.commit({"money.ts": parse, "format.ts": "export function formatAmount" + fmt},
+             "Split formatting out of money.ts")
+    return "format.ts", "const dollars = (cents / 100).toFixed(2)", gold
+
+
+def v_rename_then_move_within(r: SynthRepo):
+    gold = _base3(r, {"money.ts": TS3}, "Add amount parsing")
+    r.mv("money.ts", "amount.ts", "Rename money.ts to amount.ts")
+    parse, _, fmt = TS3.partition("\nexport function formatAmount")
+    r.commit({"amount.ts": "export function formatAmount" + fmt + "\n" + parse},
+             "Order functions alphabetically")
+    return "amount.ts", "const cleaned = text.replace(", gold
+
+
+def v_copy_then_delete_js(r: SynthRepo):
+    gold = _base3(r, {"cart.js": JS3}, "Add cart helpers")
+    r.commit({"src/cart.js": JS3}, "Copy cart helpers into src")
+    r.commit({"cart.js": None}, "Remove the old cart helpers")
+    return "src/cart.js", "reduce((sum, l) => sum + l.price * l.qty, 0)", gold
+
+
+def v_small_function_moved(r: SynthRepo):
+    fn = "\n\ndef cents(x):\n    return int(x * 100)\n"
+    gold = _base3(r, {"orders.py": PY3 + fn})
+    r.commit({"orders.py": PY3, "units.py": fn.lstrip("\n")}, "Move cents() to units")
+    return "units.py", "return int(x * 100)", gold
+
+
+def v_copy_then_delete_function(r: SynthRepo):
+    gold = _base3(r)
+    fn = "\n\ndef valid_sku(sku):\n    return bool(SKU_PATTERN.match(sku))\n"
+    r.commit({"skus.py": "import re\n\nSKU_PATTERN = re.compile(r\"^[A-Z]{3}-\\d{4}$\")\n" + fn},
+             "Add skus module")
+    r.commit({"orders.py": _sub(PY3, fn, "")}, "Drop the old valid_sku")
+    return "skus.py", "return bool(SKU_PATTERN.match(sku))", gold
+
+
+def v_go_func_across_files(r: SynthRepo):
+    gold = _base3(r, {"billing.go": GO3}, "Add billing labels")
+    head, _, fn = GO3.partition("\nfunc Cents")
+    r.commit({"billing.go": head, "units.go": "package billing\n\nfunc Cents" + fn},
+             "Move Cents to units.go")
+    return "units.go", "rounded := int(dollars*100 + 0.5)", gold
+
+
+# block changes
+
+
+def v_wrap_if_else(r: SynthRepo):
+    gold = _base3(r)
+    r.commit({"orders.py": _sub(PY3, "    return bool(SKU_PATTERN.match(sku))\n",
+                                "    if isinstance(sku, str):\n"
+                                "        return bool(SKU_PATTERN.match(sku))\n"
+                                "    else:\n        raise TypeError(sku)\n")},
+             "Reject non-string SKUs")
+    return "orders.py", "return bool(SKU_PATTERN.match(sku))", gold
+
+
+def v_wrap_in_localcontext(r: SynthRepo):
+    gold = _base3(r)
+    r.commit({"orders.py": _sub(_sub(PY3, "from decimal import Decimal\n",
+                                     "from decimal import Decimal, localcontext\n"),
+                                '        total += Decimal(line["price"]) * line["qty"]\n',
+                                "        with localcontext() as ctx:\n"
+                                "            ctx.prec = 12\n"
+                                '            total += Decimal(line["price"]) * line["qty"]\n')},
+             "Use 12 digits of precision for line totals")
+    return "orders.py", 'total += Decimal(line["price"])', gold
+
+
+def v_ts_wrap_in_try(r: SynthRepo):
+    gold = _base3(r, {"money.ts": TS3}, "Add amount parsing")
+    r.commit({"money.ts": _sub(TS3, "  return Math.round(value * 100)\n",
+                               "  try {\n    return Math.round(value * 100)\n"
+                               "  } catch (err) {\n    return 0\n  }\n")},
+             "Never throw from parseAmount rounding")
+    return "money.ts", "return Math.round(value * 100)", gold
+
+
+def v_wrap_in_main(r: SynthRepo):
+    gold = _base3(r, {"orders.py": PY3, "checkout.py": CHECKOUT_SCRIPT})
+    r.commit({"checkout.py": CHECKOUT_MAIN}, "Add a main() to checkout")
+    return "checkout.py", "print(subtotal(lines))", gold
+
+
+# controls
+
+
+def vk_dedent_reformat(r: SynthRepo):
+    _base3(r)
+    gold = r.commit({"orders.py": _sub(PY3, '            log.info("discount %s applied", code)\n',
+                                       '        log.info("discount %s applied", code)\n')},
+                    "Reformat")
+    return "orders.py", 'log.info("discount %s applied", code)', gold
+
+
+def vk_indent_into_loop_reformat(r: SynthRepo):
+    _base3(r)
+    gold = r.commit({"orders.py": _sub(PY3, "            log.info(\"discount %s applied\", code)\n"
+                                       "    return applied\n",
+                                       "            log.info(\"discount %s applied\", code)\n"
+                                       "        return applied\n")},
+                    "Reformat discounts")
+    return "orders.py", "return applied", gold
+
+
+def vk_isort_swaps_module(r: SynthRepo):
+    _base3(r)
+    swapped = _imports("import logging\nimport re\nimport simplejson as json\n")
+    gold = r.commit({"orders.py": swapped}, "Sort imports")
+    return "orders.py", "import simplejson as json", gold
+
+
+def vk_black_parens_operator(r: SynthRepo):
+    long = ('\n\ndef eligible(order):\n    return order["total"] > 50 and order["country"] '
+            'in ("US", "CA") and not order.get("po_box")\n')
+    split = ('\n\ndef eligible(order):\n    return (\n        order["total"] >= 50\n'
+             '        and order["country"] in ("US", "CA")\n'
+             '        and not order.get("po_box")\n    )\n')
+    _base3(r, {"orders.py": PY3 + long})
+    gold = r.commit({"orders.py": PY3 + split}, "Format with black")
+    return "orders.py", 'order["total"] >= 50', gold
+
+
+def vk_prettier_string_change(r: SynthRepo):
+    _base3(r, {"cart.js": JS3}, "Add cart helpers")
+    gold = r.commit({"cart.js": _sub(JS3, "{ currency: 'USD', locale: 'en-US', rounding: 2 }",
+                                     '{ currency: "EUR", locale: "en-US", rounding: 2 };')},
+                    "Run prettier")
+    return "cart.js", 'currency: "EUR"', gold
+
+
+def vk_move_and_change(r: SynthRepo):
+    _base3(r, {"money.ts": TS3}, "Add amount parsing")
+    parse, _, fmt = TS3.partition("\nexport function formatAmount")
+    gold = r.commit({"money.ts": parse,
+                     "format.ts": "export function formatAmount" + _sub(fmt, "toFixed(2)",
+                                                                        "toFixed(0)")},
+                    "Move formatAmount to format.ts")
+    return "format.ts", "toFixed(0)", gold
+
+
+def vk_cargo_fmt_value(r: SynthRepo):
+    _base3(r, {"math.rs": RS3}, "Add add and clamp")
+    gold = r.commit({"math.rs": _sub(RS3_FMT, "    a + b\n", "    a.saturating_add(b)\n")},
+                    "cargo fmt")
+    return "math.rs", "a.saturating_add(b)", gold
+
+
+def vk_swap_statements(r: SynthRepo):
+    _base3(r, {"orders.py": PY3 + FINALIZE})
+    total = '    order["total"] = subtotal(order["lines"])\n'
+    paid = '    order["lines"] = [x for x in order["lines"] if not x.get("gift")]\n'
+    swapped = _sub(FINALIZE, total + paid, paid + total)
+    gold = r.commit({"orders.py": PY3 + swapped}, "Tidy finalize")
+    return "orders.py", 'order["total"] = subtotal(order["lines"])', gold
+
+
+def vk_yaml_value_in_format(r: SynthRepo):
+    _base3(r, {"ci.yml": YAML3}, "Add CI")
+    gold = r.commit({"ci.yml": _y4(_sub(YAML3, "make test\n", "make test-all\n"))},
+                    "Format YAML with prettier")
+    return "ci.yml", "- run: make test-all", gold
+
+
+def vk_renovate_pin(r: SynthRepo):
+    _base3(r, {"orders.py": PY3, "requirements.txt": "requests==2.31.0\nsimplejson==3.19.2\n"})
+    gold = r.commit({"requirements.txt": "requests==2.32.3\nsimplejson==3.19.2\n"},
+                    "chore(deps): update dependency requests to v2.32.3",
+                    author="renovate[bot] <bot@example.com>")
+    return "requirements.txt", "requests==", gold
+
+
+def vk_decimal_places(r: SynthRepo):
+    _base3(r)
+    gold = r.commit({"orders.py": _sub(PY3, 'quantize(Decimal("0.01"))',
+                                       'quantize(Decimal("0.1"))')}, "style: tidy tax rounding")
+    return "orders.py", "quantize(", gold
+
+
+def _v3(id_: str, category: str, description: str, build) -> Case:
+    return Case(id_, category, description, build, split="v3_heldout")
+
+
+CASES += [
+    _v3("isort_reorder", "cosmetic", "isort reorders three plain imports", v_isort_reorder),
+    _v3("isort_merge", "cosmetic", "isort merges two from-imports of one module into one line",
+        v_isort_merge),
+    _v3("isort_section", "cosmetic",
+        "isort moves a third-party import into its own section", v_isort_section),
+    _v3("isort_split_combined", "cosmetic",
+        "isort splits `import json, logging, re` into one import per line",
+        v_isort_split_combined),
+    _v3("black_parens_return", "cosmetic",
+        "black wraps a long return expression in parentheses over lines", v_black_parens_return),
+    _v3("black_parens_with", "cosmetic",
+        "black wraps a long with statement's context managers in parentheses",
+        v_black_parens_with),
+    _v3("magic_trailing_comma", "cosmetic",
+        "ruff format explodes a call one argument per line with a trailing comma",
+        v_magic_trailing_comma),
+    _v3("docstring_quotes", "cosmetic", "Docstring quotes ''' -> \"\"\"", v_docstring_quotes),
+    _v3("prettier_arrow_parens", "cosmetic",
+        "prettier 2 adds parentheses around single arrow-function parameters",
+        v_prettier_arrow_parens),
+    _v3("prettier_object_wrap", "cosmetic",
+        "prettier wraps an object literal one property per line with a trailing comma",
+        v_prettier_object_wrap),
+    _v3("prettier_join", "cosmetic", "prettier joins a three-line method chain onto one line",
+        v_prettier_join),
+    _v3("gofmt_imports", "cosmetic", "gofmt sorts a Go import block", v_gofmt_imports),
+    _v3("rustfmt", "cosmetic", "cargo fmt expands one-line Rust functions", v_rustfmt),
+    _v3("yaml_reindent", "cosmetic", "YAML re-indented from 2 to 4 spaces by a formatter",
+        v_yaml_reindent),
+    _v3("rename_then_bot_whitespace", "cosmetic",
+        "File moved into a package, then a bot strips trailing whitespace",
+        v_rename_then_bot_ws),
+    _v3("function_to_new_module", "move",
+        "A function and its constant moved into a new module", v_function_to_new_module),
+    _v3("class_within_file", "move", "A class moved below a longer function in the same file",
+        v_class_within_file),
+    _v3("ts_function_across_files", "move", "A TypeScript function moved to another file",
+        v_ts_function_across_files),
+    _v3("rename_then_move_within", "move",
+        "A TypeScript file renamed, then its functions reordered", v_rename_then_move_within),
+    _v3("copy_then_delete_js", "move",
+        "A JavaScript file copied into src/, the original deleted in the next commit",
+        v_copy_then_delete_js),
+    _v3("small_function_moved", "move",
+        "A two-line function moved to another file (too short for git's -C)",
+        v_small_function_moved),
+    _v3("copy_then_delete_function", "move",
+        "A function copied into a new module, deleted from the old one in a later commit",
+        v_copy_then_delete_function),
+    _v3("go_func_across_files", "move", "A Go function moved to another file in the package",
+        v_go_func_across_files),
+    _v3("wrap_if_else", "block_change", "A return wrapped in a new if/else", v_wrap_if_else),
+    _v3("wrap_in_localcontext", "block_change",
+        "A line wrapped in a new `with localcontext()` block", v_wrap_in_localcontext),
+    _v3("ts_wrap_in_try", "block_change", "A TypeScript return wrapped in try/catch",
+        v_ts_wrap_in_try),
+    _v3("wrap_in_main", "block_change", "Script code moved into a new main() function",
+        v_wrap_in_main),
+    _v3("dedent_reformat", "control",
+        "A log call dedented out of an if block (now logs every code), commit 'Reformat'",
+        vk_dedent_reformat),
+    _v3("indent_into_loop_reformat", "control",
+        "`return applied` indented into the for loop (returns early), commit 'Reformat "
+        "discounts'", vk_indent_into_loop_reformat),
+    _v3("isort_swaps_module", "control",
+        "A 'Sort imports' commit that also swaps json for simplejson", vk_isort_swaps_module),
+    _v3("black_parens_operator", "control",
+        "A black-style split that also changes > to >=", vk_black_parens_operator),
+    _v3("prettier_string_change", "control",
+        "A prettier commit that also changes 'USD' to \"EUR\"", vk_prettier_string_change),
+    _v3("move_and_change", "control",
+        "A function moved to another file with toFixed(2) changed to toFixed(0)",
+        vk_move_and_change),
+    _v3("cargo_fmt_value", "control", "A 'cargo fmt' commit that also changes a + b",
+        vk_cargo_fmt_value),
+    _v3("swap_statements", "control",
+        "Two statements swapped (the total now excludes gifts), commit 'Tidy finalize'",
+        vk_swap_statements),
+    _v3("yaml_value_in_format", "control",
+        "A YAML formatter commit that also changes the CI command", vk_yaml_value_in_format),
+    _v3("renovate_pin", "control", "renovate[bot] bumps a pinned dependency", vk_renovate_pin),
+    _v3("decimal_places", "control", "Tax rounding 0.01 -> 0.1, commit titled 'style:'",
+        vk_decimal_places),
+]
+
+
 # -- systems -----------------------------------------------------------------------------------
 
 
