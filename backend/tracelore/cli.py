@@ -242,8 +242,10 @@ def ask(
             label = "Warning" if config.enabled else "Note"
             console.print(f"[yellow]{label}:[/yellow] {config.warning}")
         if llm is not None:
+            chain = (f"; fallbacks {', '.join(config.fallbacks)}" if config.fallbacks
+                     else "; no fallbacks")
             console.print(f"[dim]Model: {config.provider} {config.model} "
-                          f"(verifier {config.verifier_model})[/dim]")
+                          f"(verifier {config.verifier_model}{chain})[/dim]")
     try:
         result = investigate(repo, path, start, end, rev=rev, options=opts, llm=llm,
                              github=github,
@@ -278,10 +280,19 @@ def ask(
     console.print(f"Confidence: rationale documented [bold]{conf.rationale_documented}[/bold], "
                   f"evidence completeness [bold]{conf.evidence_completeness}[/bold], "
                   f"historical consistency [bold]{conf.historical_consistency}[/bold]")
+    for f in a.fallbacks:     # never silent
+        why = "timed out" if f.reason == "timeout" else "was unavailable (503)"
+        console.print(f"[yellow]Fallback:[/yellow] {f.role}: {f.requested} {why}, "
+                      f"answered by [bold]{f.used}[/bold]")
+    if a.answered_by:
+        console.print(f"Answered by: [bold]{a.answered_by}[/bold]"
+                      + (" [yellow](fallback model)[/yellow]"
+                         if any(f.role == "synthesis" for f in a.fallbacks) else ""))
     u = result.usage
     console.print(f"[dim]{result.duration_s:.1f}s, {u.calls} model calls, "
                   f"{u.input_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens}"
-                  f" input / {u.output_tokens} output tokens, ~${u.cost_usd:.3f}[/dim]")
+                  f" input / {u.output_tokens} output tokens ({u.thinking_tokens} thinking), "
+                  f"~${u.cost_usd:.3f}[/dim]")
     from tracelore.github.linking import repo_slug
     from tracelore.metrics import log_metrics, metrics_record
 

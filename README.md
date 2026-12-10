@@ -57,6 +57,13 @@ high. **Gemini 3 models always think** (there is no "off"), so the level is a re
 it is stored with every investigation's metrics, in recordings, and in the benchmark's
 `results.json`, and thinking tokens are logged separately. Each model request also has a timeout
 (`TRACELORE_LLM_TIMEOUT_S`, default 60 s).
+
+**Fallback chain.** When a model answers 503 UNAVAILABLE or times out, the request is retried
+once on the next model in `TRACELORE_MODEL_FALLBACKS` (Gemini default:
+`gemini-3.6-flash,gemini-3.5-flash-lite`; an empty value turns it off). It never happens
+silently: the CLI and the web app show each fallback and which model wrote the answer, and
+`answered_by` plus every fallback (role, requested model, model used, reason) are stored in the
+answer, `metrics.jsonl` and the benchmark's `results.json`.
 On Gemini's free tier Google may use prompts to improve its products, so TraceLore warns at
 startup: use public repositories only (set `TRACELORE_GEMINI_TIER=paid` on a paid key).
 
@@ -98,7 +105,7 @@ Or everything (Postgres, API, web) with Docker: `docker compose up --build`.
 | Agent loop | LangGraph state graph with tool, time and token budgets |
 | API | FastAPI, Server-Sent Events, SQLAlchemy (SQLite locally, Postgres in Docker) |
 | Web | Next.js 16, React 19, TypeScript, Tailwind, Shiki |
-| Quality | pytest (98 tests, no network), ruff, ESLint, GitHub Actions |
+| Quality | pytest (106 tests, no network), ruff, ESLint, GitHub Actions |
 
 ## Repository layout
 

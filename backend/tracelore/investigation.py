@@ -18,7 +18,7 @@ from typing import Any
 from tracelore import __version__
 from tracelore.agent.loop import AgentRun, Budget, Gap, assess_gaps, run_agent
 from tracelore.agent.prompts import PROMPT_VERSION, render_code
-from tracelore.agent.schema import Answer
+from tracelore.agent.schema import Answer, ModelFallback
 from tracelore.agent.synthesis import (
     check_citations,
     evidence_only_answer,
@@ -158,6 +158,7 @@ def investigate(
     gh_before = (github.lookups, github.requests, github.cache_hits) if github else (0, 0, 0)
     claims_drafted = 0
     claims_removed = {"citation_check": 0, "fact_check": 0}
+    fallbacks: list[ModelFallback] = []
 
     @contextmanager
     def stage(name: str) -> Iterator[None]:
@@ -172,6 +173,16 @@ def investigate(
         steps.append(step)
         if on_step:
             on_step(step)
+
+    def note_fallbacks(role: str, phase: str, u: Usage) -> None:
+        """Never fall back silently: tag each fallback with its role and show it as a step."""
+        for f in u.fallbacks:
+            f["role"] = role
+            fb = ModelFallback(**{k: f.get(k, "") for k in ModelFallback.model_fields})
+            fallbacks.append(fb)
+            why = "timed out" if fb.reason == "timeout" else "was unavailable (503)"
+            emit(phase, f"Fallback: {fb.requested} {why}; {role} answered by {fb.used}",
+                 kind="fallback", **fb.model_dump())
 
     sha, code = read_selection(repo, rev, path, start, end)
     emit("validate", f"Investigating {path}:{start}-{end} at {sha[:10]}")
@@ -229,6 +240,7 @@ def investigate(
                                 "verifier": opts.verifier_effort}
 
     def done(answer: Answer, gaps: list[Gap], run: AgentRun | None) -> Result:
+        answer.fallbacks = list(fallbacks)
         emit("done", "Answer ready" if answer.mode == "full" else "Evidence ready (no model used)")
         metrics = {
             "stage_ms": stage_ms,
@@ -240,6 +252,8 @@ def investigate(
             "agent_stop": run.stop if run else "",
             "claims_drafted": claims_drafted,
             "claims_removed": dict(claims_removed),
+            "answered_by": answer.answered_by,
+            "fallbacks": [f.model_dump() for f in fallbacks],
         }
         return Result(
             repo=str(repo), rev=sha, path=path, start=start, end=end, question=opts.question,
@@ -269,6 +283,7 @@ def investigate(
                             gaps=gaps, budget=opts.budget, effort=opts.agent_effort,
                             emit=lambda phase, d: emit(phase, d.pop("summary"), **d))
         usage.add(run.usage)
+        note_fallbacks("agent", "phase2", run.usage)
         stop_text = {"done": "Gap-filling finished",
                      "tool_budget": f"Stopped at the {opts.budget.max_tool_calls}-call budget",
                      "time_budget": f"Stopped at the {opts.budget.max_seconds:.0f}s budget",
@@ -288,12 +303,15 @@ def investigate(
                                   open_gaps=run.open_gaps if run else [],
                                   effort=opts.synthesis_effort)
         usage.add(u)
+        note_fallbacks("synthesis", "synthesis", u)
     except LLMError as exc:
         emit("synthesis", f"Model unavailable: {exc}", status="error")
         return done(evidence_only_answer(origin, report, evidence,
                                          f"The model could not be used ({exc}), so the evidence "
                                          f"is shown without an explanation."), gaps, run)
 
+    synth_fallbacks = [f for f in fallbacks if f.role == "synthesis"]
+    answered_by = synth_fallbacks[-1].used if synth_fallbacks else opts.model
     claims_drafted = len(draft.get("claims") or [])
     claims, removed = check_citations(draft, evidence)
     claims_removed["citation_check"] = len(removed)
@@ -308,6 +326,7 @@ def investigate(
                     llm, model=opts.verifier_model, summary=draft.get("summary", ""),
                     claims=claims, evidence=evidence, effort=opts.verifier_effort)
             usage.add(u)
+            note_fallbacks("verifier", "verify", u)
             removed += dropped
             claims_removed["fact_check"] = len(dropped)
             if dropped:
@@ -326,4 +345,5 @@ def investigate(
     answer = finalize(origin=origin, report=report, evidence=evidence, draft=draft,
                       claims=claims, removed=removed, summary_supported=summary_ok,
                       extra_limitations=extra)
+    answer.answered_by = answered_by
     return done(answer, gaps, run)

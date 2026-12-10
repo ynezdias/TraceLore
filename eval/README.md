@@ -27,6 +27,8 @@ A metric with no data is shown as `–`, never as zero.
 | GitHub calls, cache hit rate | HTTP requests per question; share of lookups answered from the cache. |
 | No agent loop | Share of questions answered without the gap-filling agent ("deterministic first"). |
 | Median time saved | Per question with a recorded `manual_minutes`: manual time minus TraceLore's time. |
+| Error rate | Share of questions with no answer: model unavailable or timed out (after any fallback), quota, git or GitHub errors. Reported, never dropped. |
+| Fallback rate | Share of questions where some request (agent, synthesis, verifier or judge) was answered by a fallback model. `results.json` lists every fallback and which model wrote each answer (`answered_by`). |
 
 Every `tracelore ask` and every web investigation also appends one line to
 `.tracelore/metrics.jsonl` (gitignored; `schema_version` 1) with stage timings, tokens, cost,

@@ -202,7 +202,7 @@ def test_rate_limits_are_retried_with_the_suggested_delay():
     sleeps = []
     retry_info = {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "7s"}
     llm, fake = gemini(api_error(429, "RESOURCE_EXHAUSTED", [retry_info]),
-                       errors.ServerError(503, {"error": {"code": 503, "status": "UNAVAILABLE"}}),
+                       errors.ServerError(500, {"error": {"code": 500, "status": "INTERNAL"}}),
                        reply(types.Part(text="ok")), sleeps=sleeps)
     resp = llm.create(model="gemini-3.8-flash", max_tokens=10,
                       messages=[{"role": "user", "content": "hi"}])

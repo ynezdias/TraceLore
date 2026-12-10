@@ -55,6 +55,10 @@ def metrics_record(result: Result, *, source: str, repo: str | None = None) -> d
         "used_agent_loop": m.get("used_agent_loop", False),
         "agent_tool_calls": m.get("agent_tool_calls", 0),
         "agent_stop": m.get("agent_stop", ""),
+        # The model that wrote the answer, and every 503/timeout fallback (role, requested,
+        # used, reason). Empty answered_by: no model wrote an answer (evidence-only).
+        "answered_by": a.answered_by,
+        "fallbacks": [f.model_dump() for f in a.fallbacks],
         "claims_drafted": m.get("claims_drafted", 0),
         "claims_removed": m.get("claims_removed", {"citation_check": 0, "fact_check": 0}),
         "claims_final": len(a.claims),

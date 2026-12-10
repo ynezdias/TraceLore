@@ -53,6 +53,16 @@ export interface Answer {
   };
   removed_claims: RemovedClaim[];
   mode: "full" | "evidence_only";
+  answered_by?: string; // the model that actually wrote the answer
+  fallbacks?: ModelFallback[]; // 503/timeout retries on the next model; never hidden
+}
+
+export interface ModelFallback {
+  role: string; // agent | synthesis | verifier
+  requested: string;
+  used: string;
+  reason: string; // unavailable | timeout
+  detail?: string;
 }
 
 export interface Evidence {

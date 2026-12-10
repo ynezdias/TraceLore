@@ -46,6 +46,16 @@ class Confidence(BaseModel):
     historical_consistency: Level
 
 
+class ModelFallback(BaseModel):
+    """A request the configured model could not answer (503 or timeout), answered by the next
+    model in TRACELORE_MODEL_FALLBACKS instead."""
+    role: str           # agent | synthesis | verifier
+    requested: str
+    used: str
+    reason: str         # unavailable | timeout
+    detail: str = ""
+
+
 class Answer(BaseModel):
     summary: str
     abstained: bool                     # True when no documented rationale survived verification
@@ -59,6 +69,10 @@ class Answer(BaseModel):
     confidence: Confidence
     removed_claims: list[RemovedClaim] = Field(default_factory=list)
     mode: Literal["full", "evidence_only"] = "full"
+    # The model that actually wrote the answer (differs from the configured one after a
+    # fallback), and every fallback in this investigation. Empty in older stored answers.
+    answered_by: str = ""
+    fallbacks: list[ModelFallback] = Field(default_factory=list)
 
 
 SYNTHESIS_SCHEMA = {

@@ -28,6 +28,7 @@ from __future__ import annotations
 import json
 import statistics
 import time
+from collections import Counter
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -37,7 +38,7 @@ import yaml
 
 from tracelore import __version__
 from tracelore.agent.prompts import PROMPT_VERSION
-from tracelore.agent.schema import Answer
+from tracelore.agent.schema import Answer, ModelFallback
 from tracelore.agent.synthesis import check_citations, finalize, judge, synthesize
 from tracelore.evaluation.origin_check import plain_blame_sha
 from tracelore.git_engine.classifier import Verdict
@@ -95,6 +96,9 @@ class Prediction:
     error: str = ""
     judgments: list[dict[str, Any]] = field(default_factory=list)
     metrics: dict[str, Any] = field(default_factory=dict)   # Result.metrics, measured live
+    # The model that wrote the answer, and every 503/timeout fallback, the judge's included.
+    answered_by: str = ""
+    fallbacks: list[dict[str, Any]] = field(default_factory=list)
 
 
 def load_questions(directory: Path | str) -> tuple[list[Question], list[str]]:
@@ -158,6 +162,11 @@ def run_b0(repo: Path, q: Question, llm: LLM, model: str, effort: str = "high",
     claims, removed = check_citations(draft, [ev])
     answer = finalize(origin=origin, report=report, evidence=[ev], draft=draft, claims=claims,
                       removed=removed)
+    for f in usage.fallbacks:
+        f["role"] = "synthesis"
+    answer.fallbacks = [ModelFallback(**{k: f.get(k, "") for k in ModelFallback.model_fields})
+                        for f in usage.fallbacks]
+    answer.answered_by = usage.fallbacks[-1]["used"] if usage.fallbacks else model
     metrics = {"stage_ms": {"origin": round((t1 - t0) * 1000, 1),
                             "synthesize": round((t2 - t1) * 1000, 1)},
                "github_lookups": 0, "github_requests": 0, "cache_hits": 0,
@@ -206,14 +215,17 @@ def run_one(system: str, q: Question, repo: Path, llm: LLM, github: GitHubClient
         pred.origin_sha, pred.evidence_ids = sha, [e.id for e in evidence]
         pred.answer = answer.model_dump()
         pred.usage = usage.to_dict()
+        pred.answered_by = answer.answered_by
+        pred.fallbacks = [f.model_dump() for f in answer.fallbacks]
         if answer.mode == "evidence_only":
             # The model failed mid-investigation (rate limit, quota, outage): not a real answer,
             # so it counts as an error and --resume runs it again.
             pred.error = "ModelUnavailable: " + "; ".join(answer.limitations)
             return pred
         if judge is not None and answer.claims:
-            pred.judgments = judge_claims(judge, answer, evidence, models.judge_model,
-                                          models.thinking.get("judge", "high"))
+            pred.judgments, judge_fallbacks = judge_claims(
+                judge, answer, evidence, models.judge_model, models.thinking.get("judge", "high"))
+            pred.fallbacks += judge_fallbacks
     except (GitError, GitHubError, LLMError, InvestigationError, FileNotFoundError) as exc:
         pred.latency_s = time.monotonic() - t0
         pred.error = f"{type(exc).__name__}: {exc}"
@@ -225,13 +237,18 @@ def _thinking_text(levels: dict[str, str]) -> str:
 
 
 def judge_claims(judge_llm: LLM, answer: Answer, evidence: list[Evidence], model: str,
-                 effort: str = "high") -> list[dict[str, Any]]:
-    """Ask a judge model whether each claim's cited excerpts support it."""
-    verdicts, _, _ = judge(judge_llm, model=model, summary=answer.summary,
-                           claims=answer.claims, evidence=evidence, effort=effort)
-    return [{"claim": c.text, "support": c.support, "source_ids": c.source_ids,
-             "verdict": v["verdict"], "reason": v.get("reason", "")}
-            for c, v in zip(answer.claims, verdicts, strict=True)]
+                 effort: str = "high") -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Ask a judge model whether each claim's cited excerpts support it.
+
+    Returns the judgments and any fallbacks (a judge that fell back to another model is
+    recorded, since the judge is meant to differ from the answer model)."""
+    verdicts, _, usage = judge(judge_llm, model=model, summary=answer.summary,
+                               claims=answer.claims, evidence=evidence, effort=effort)
+    judgments = [{"claim": c.text, "support": c.support, "source_ids": c.source_ids,
+                  "verdict": v["verdict"], "reason": v.get("reason", ""),
+                  "judge_model": usage.fallbacks[-1]["used"] if usage.fallbacks else model}
+                 for c, v in zip(answer.claims, verdicts, strict=True)]
+    return judgments, [{**f, "role": "judge"} for f in usage.fallbacks]
 
 
 # -- metrics -----------------------------------------------------------------------------------
@@ -304,8 +321,15 @@ def score(questions: list[Question], preds: list[Prediction]) -> dict[str, Any]:
     removed_cite = [p.metrics.get("claims_removed", {}).get("citation_check", 0) for p in written]
     removed_fact = [p.metrics.get("claims_removed", {}).get("fact_check", 0) for p in written]
 
+    with_fallback = [p for p in preds if p.fallbacks]
     return {
         "questions": len(preds), "errors": len(preds) - len(ok),
+        # Share of questions that failed (model unavailable, timeout, quota, git or GitHub
+        # errors), and of questions where some request needed a fallback model.
+        "error_rate": (len(preds) - len(ok)) / len(preds) if preds else None,
+        "fallback_rate": len(with_fallback) / len(preds) if preds else None,
+        "fallbacks": sum(len(p.fallbacks) for p in preds),
+        "answered_by": dict(Counter(p.answered_by for p in ok if p.answered_by)),
         "origin_accuracy": avg(origin),
         "evidence_recall_at_5": avg(recalls),
         "citation_precision": avg(supported),
@@ -372,6 +396,8 @@ def results_table(scores: dict[str, dict[str, Any]]) -> str:
                   ("GitHub calls / question", "github_requests_per_question", "f"),
                   ("Cache hit rate", "github_cache_hit_rate", "pct"),
                   ("No agent loop", "no_agent_loop_share", "pct"),
+                  ("Error rate", "error_rate", "pct"),
+                  ("Fallback rate", "fallback_rate", "pct"),
                   ("Median time saved", "time_saved_median_s", "min")]
     stages = [(st, (lambda s, st=st: (s.get("stage_p50_ms") or {}).get(st)), "ms")
               for st in STAGES]
@@ -399,6 +425,8 @@ def results_markdown(scores: dict[str, dict[str, Any]], *, questions: list[Quest
         f"`{versions.get('verifier_model')}`, citation judge `{versions.get('judge_model')}`"
         + (" (free tier; costs are paid-tier estimates)" if versions.get("free_tier") else "")
         + (f"; thinking {_thinking_text(versions['thinking'])}" if versions.get("thinking")
+           else "")
+        + (f"; fallback chain {', '.join(versions['fallbacks'])}" if versions.get("fallbacks")
            else "")
         + f". Every prediction and judgment: `{run_file}`.",
         "",
@@ -494,6 +522,11 @@ def run_benchmark(questions: list[Question], systems: list[str], *, repo_map: di
             "created_at": stamp, "run_file": run_file, "questions": len(questions),
             "categories": {c: sum(q.category == c for q in questions)
                            for c in sorted({q.category for q in questions})},
-            "systems": systems, "versions": versions, "scores": scores}, indent=2),
-            encoding="utf-8")
+            "systems": systems, "versions": versions, "scores": scores,
+            # Which model wrote each answer, and every fallback: never hidden in a summary.
+            "answered_by": {s: {p.question_id: p.answered_by for p in v}
+                            for s, v in preds.items()},
+            "fallbacks": [{"system": p.system, "question": p.question_id, **f}
+                          for v in preds.values() for p in v for f in p.fallbacks]},
+            indent=2), encoding="utf-8")
     return scores, path

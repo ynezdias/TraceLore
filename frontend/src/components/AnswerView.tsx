@@ -145,12 +145,32 @@ export default function AnswerView({
         </div>
       ) : null}
 
+      {(answer.fallbacks ?? []).length > 0 && (
+        <div className="rounded border border-orange-300 bg-orange-50 p-3 text-sm text-orange-900">
+          <strong>Fallback model used.</strong>
+          <ul className="mt-1 list-disc pl-5">
+            {(answer.fallbacks ?? []).map((f, i) => (
+              <li key={i}>
+                {f.role}: <code>{f.requested}</code>{" "}
+                {f.reason === "timeout" ? "timed out" : "was unavailable (503)"}, answered by{" "}
+                <code>{f.used}</code>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <section>
         <p className="text-sm leading-6 text-slate-900">{answer.summary}</p>
         {origin && (
           <p className="mt-2 text-xs text-slate-500">
             Origin: <Cite id={answer.origin.commit} known={known.has(answer.origin.commit)} />
             {origin.subject} ({origin.author}, {origin.date.slice(0, 10)})
+          </p>
+        )}
+        {answer.answered_by && (
+          <p className="mt-1 text-xs text-slate-500">
+            Answered by <code>{answer.answered_by}</code>
           </p>
         )}
       </section>

@@ -38,6 +38,7 @@ from tracelore.llm import (
     LLMRefusal,
     LLMResponse,
     LLMTimeout,
+    LLMUnavailable,
     Usage,
     priced,
     request_timeout_s,
@@ -49,7 +50,7 @@ EFFORT_TO_LEVEL = {"minimal": "MINIMAL", "low": "LOW", "medium": "MEDIUM", "high
                    "xhigh": "HIGH", "max": "HIGH"}
 REFUSALS = {"SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION", "IMAGE_SAFETY",
             "MODEL_ARMOR"}
-RETRY_CODES = {429, 500, 502, 503}
+RETRY_CODES = {429, 500, 502}   # 503 goes to the fallback chain
 # The SDK sends the request timeout to Google as a server deadline, so a slow request usually
 # ends as 504 DEADLINE_EXCEEDED rather than a client timeout. Retrying it would repeat the wait.
 
@@ -117,6 +118,12 @@ class GeminiLLM:
                 if code == 504 or exc.status == "DEADLINE_EXCEEDED":
                     raise LLMTimeout(f"Gemini request timed out after {timeout:.0f}s "
                                      f"(DEADLINE_EXCEEDED; limit: {limit})") from exc
+                if code == 503 or exc.status == "UNAVAILABLE":
+                    # Overloaded: retrying the same model rarely helps; FallbackLLM tries the
+                    # next model in the chain instead.
+                    raise LLMUnavailable(f"Gemini {model} unavailable (503 "
+                                         f"{exc.status or 'UNAVAILABLE'}): "
+                                         f"{(exc.message or '')[:200]}") from exc
                 if code == 429 and _long_window_quota(exc.details):
                     raise QuotaExhausted(
                         "Gemini daily quota used up; it resets at midnight Pacific time "

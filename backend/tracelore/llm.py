@@ -25,6 +25,12 @@ Which provider and models (all overridable from the environment):
                            is a recorded setting). Claude: low | medium | high | xhigh | max.
   TRACELORE_LLM_TIMEOUT_S  per-request timeout in seconds (default 60); callers with a budget
                            (the agent step) pass a tighter `timeout_s` with the request
+  TRACELORE_MODEL_FALLBACKS
+                           comma-separated fallback chain. When a request fails with 503
+                           UNAVAILABLE or a timeout, it is retried once on the next model in the
+                           chain. Gemini default: gemini-3.6-flash,gemini-3.5-flash-lite. Set it
+                           to an empty value to turn fallbacks off. Every fallback is recorded
+                           (`Usage.fallbacks`) and shown; none happens silently.
 """
 
 from __future__ import annotations
@@ -71,6 +77,9 @@ THINKING_LEVELS = {
     "none": (),
 }
 DEFAULT_TIMEOUT_S = 60.0
+# Fallback chain per provider (TRACELORE_MODEL_FALLBACKS overrides; empty turns it off).
+DEFAULT_FALLBACKS = {"gemini": ("gemini-3.6-flash", "gemini-3.5-flash-lite")}
+MIN_FALLBACK_SECONDS = 3.0   # a fallback inside a caller's budget needs at least this much time
 FREE_TIER_WARNING = "Free-tier prompts may be used by Google; use public repos only."
 NO_PROVIDER_NOTICE = ("No GEMINI_API_KEY or ANTHROPIC_API_KEY is set, so TraceLore runs in "
                       "evidence-only mode: cited evidence, no written answer. Put a key in .env "
@@ -110,6 +119,7 @@ class ModelConfig:
     free_tier: bool = False
     warning: str = ""
     thinking: dict[str, str] = field(default_factory=dict)   # role -> level (see ROLES)
+    fallbacks: tuple[str, ...] = ()   # retry chain on 503 or timeout (TRACELORE_MODEL_FALLBACKS)
 
     @property
     def enabled(self) -> bool:
@@ -119,7 +129,8 @@ class ModelConfig:
     def as_versions(self) -> dict[str, Any]:
         return {"provider": self.provider, "model": self.model,
                 "verifier_model": self.verifier_model, "judge_model": self.judge_model,
-                "free_tier": self.free_tier, "thinking": dict(self.thinking)}
+                "free_tier": self.free_tier, "thinking": dict(self.thinking),
+                "fallbacks": list(self.fallbacks)}
 
 
 def model_config(provider: str | None = None) -> ModelConfig:
@@ -154,7 +165,16 @@ def model_config(provider: str | None = None) -> ModelConfig:
                        model=env.get("TRACELORE_MODEL") or answer,
                        verifier_model=env.get("TRACELORE_VERIFIER_MODEL") or verifier,
                        judge_model=env.get("TRACELORE_JUDGE_MODEL") or judge_model,
-                       free_tier=free, warning=warning, thinking=thinking)
+                       free_tier=free, warning=warning, thinking=thinking,
+                       fallbacks=fallback_chain(provider))
+
+
+def fallback_chain(provider: str) -> tuple[str, ...]:
+    """TRACELORE_MODEL_FALLBACKS (comma-separated; empty = off), else the provider's default."""
+    raw = os.environ.get("TRACELORE_MODEL_FALLBACKS")
+    if raw is None:
+        return DEFAULT_FALLBACKS.get(provider, ())
+    return tuple(m.strip() for m in raw.split(",") if m.strip())
 
 
 def thinking_levels(provider: str) -> dict[str, str]:
@@ -191,6 +211,10 @@ class LLMTimeout(LLMError):
     """The request ran past its timeout (or the caller's time budget) and was abandoned."""
 
 
+class LLMUnavailable(LLMError):
+    """The model is overloaded or down (HTTP 503 UNAVAILABLE); another model may still answer."""
+
+
 @dataclass
 class Usage:
     input_tokens: int = 0
@@ -201,6 +225,9 @@ class Usage:
     calls: int = 0
     cost_usd: float = 0.0
     unpriced_calls: int = 0     # calls to a model with no price entry: cost unknown, not zero
+    # One record per request that a fallback model answered: requested, used, reason, detail
+    # (and role, once the caller knows it). See FallbackLLM.
+    fallbacks: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def total_tokens(self) -> int:
@@ -216,9 +243,11 @@ class Usage:
         self.calls += other.calls
         self.cost_usd += other.cost_usd
         self.unpriced_calls += other.unpriced_calls
+        self.fallbacks.extend(other.fallbacks)
 
     def to_dict(self) -> dict[str, Any]:
-        return {**self.__dict__, "cost_usd": round(self.cost_usd, 6)}
+        return {**self.__dict__, "cost_usd": round(self.cost_usd, 6),
+                "fallbacks": [dict(f) for f in self.fallbacks]}
 
 
 @dataclass
@@ -242,7 +271,8 @@ class LLMResponse:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> LLMResponse:
         u = data.get("usage") or {}
-        usage = Usage(**{k: u.get(k, 0) for k in Usage.__dataclass_fields__})
+        usage = Usage(**{k: u.get(k, 0) for k in Usage.__dataclass_fields__ if k != "fallbacks"},
+                      fallbacks=[dict(f) for f in u.get("fallbacks") or []])
         return cls(content=list(data.get("content") or []), stop_reason=data.get("stop_reason"),
                    model=data.get("model", ""), usage=usage)
 
@@ -331,6 +361,8 @@ class AnthropicLLM:
         except a.RateLimitError as exc:
             raise LLMError("Claude API rate limit reached; try again shortly") from exc
         except a.APIStatusError as exc:
+            if exc.status_code in (503, 529):    # overloaded: another model may answer
+                raise LLMUnavailable(f"Claude API {exc.status_code}: {exc.message}") from exc
             raise LLMError(f"Claude API error {exc.status_code}: {exc.message}") from exc
         except a.APITimeoutError as exc:
             raise LLMTimeout(f"Claude request timed out after {timeout:.0f}s") from exc
@@ -418,7 +450,8 @@ def recorded_config(fixtures_dir: Path | str, provider: str | None = None) -> Mo
                        verifier_model=data["verifier_model"], judge_model=data["judge_model"],
                        free_tier=bool(data.get("free_tier")),
                        thinking=data["thinking"] if "thinking" in data   # older recordings:
-                       else dict(THINKING_DEFAULTS.get(provider, {})))      # provider defaults
+                       else dict(THINKING_DEFAULTS.get(provider, {})),      # provider defaults
+                       fallbacks=tuple(data.get("fallbacks") or ()))
 
 
 class RateLimitedLLM:
@@ -437,6 +470,57 @@ class RateLimitedLLM:
             self._sleep(wait)
         self._next = max(self._clock(), self._next) + self.interval
         return self.inner.create(**params)
+
+
+class FallbackLLM:
+    """Retries a request once on the next model in a chain when the model is overloaded (503
+    UNAVAILABLE) or times out.
+
+    The next model is the one after the requested model in the chain, or the chain's first model
+    when the requested one is not in it; the last model in the chain has no fallback. A request
+    with a caller's budget (`timeout_s`) only falls back if at least MIN_FALLBACK_SECONDS of it
+    remain, and the retry gets what is left. Never silent: the response's `usage.fallbacks`
+    records the requested and the answering model, and callers show it.
+    """
+
+    def __init__(self, inner: LLM, chain: Iterable[str],
+                 clock: Callable[[], float] = time.monotonic) -> None:
+        self.inner, self.chain = inner, list(chain)
+        self.provider = getattr(inner, "provider", "unknown")
+        self._clock = clock
+
+    def next_model(self, model: str) -> str | None:
+        if model in self.chain:
+            i = self.chain.index(model)
+            return self.chain[i + 1] if i + 1 < len(self.chain) else None
+        return self.chain[0] if self.chain else None
+
+    def create(self, **params: Any) -> LLMResponse:
+        started = self._clock()
+        model = str(params.get("model") or "")
+        try:
+            return self.inner.create(**params)
+        except (LLMUnavailable, LLMTimeout) as exc:
+            nxt = self.next_model(model)
+            if nxt is None:
+                raise
+            retry = {**params, "model": nxt}
+            budget = params.get("timeout_s")
+            if budget is not None:
+                left = budget - (self._clock() - started)
+                if left < MIN_FALLBACK_SECONDS:
+                    raise
+                retry["timeout_s"] = round(left, 1)
+            record = {"requested": model, "used": nxt,
+                      "reason": "timeout" if isinstance(exc, LLMTimeout) else "unavailable",
+                      "detail": str(exc)[:300]}
+            try:
+                response = self.inner.create(**retry)
+            except LLMError as second:
+                # Keep the second error's type (a timeout stays a timeout for the agent loop).
+                raise type(second)(f"{exc}; fallback to {nxt} also failed: {second}") from second
+        response.usage.fallbacks.append(record)
+        return response
 
 
 class FakeLLM:
@@ -529,15 +613,18 @@ def tool_response(calls: list[tuple[str, dict[str, Any]]], model: str = DEFAULT_
 
 
 def make_llm(config: ModelConfig | None = None) -> LLM:
-    """A live LLM for the configured provider."""
+    """A live LLM for the configured provider, with its fallback chain (if any)."""
     config = config or model_config()
+    llm: LLM
     if config.provider == "gemini":
         from tracelore.gemini import GeminiLLM
 
-        return GeminiLLM()
-    if config.provider == "anthropic":
-        return AnthropicLLM()
-    return FakeLLM()
+        llm = GeminiLLM()
+    elif config.provider == "anthropic":
+        llm = AnthropicLLM()
+    else:
+        llm = FakeLLM()
+    return FallbackLLM(llm, config.fallbacks) if config.fallbacks else llm
 
 
 def llm_disabled() -> bool:
