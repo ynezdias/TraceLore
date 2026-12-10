@@ -26,7 +26,10 @@ def run_git(repo: Path | str, args: list[str], timeout: float = DEFAULT_TIMEOUT_
         result = subprocess.run(
             cmd,
             capture_output=True,
-            text=True,
+            # Decode as UTF-8 whatever the OS code page; bytes that aren't UTF-8 (old Latin-1
+            # files, binaries) become U+FFFD instead of crashing.
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout,
             check=False,
             # Never let repo config spawn editors, pagers or credential prompts.

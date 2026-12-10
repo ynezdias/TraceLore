@@ -28,6 +28,7 @@ class GitHubClient:
         token: str | None = None,
         cache_dir: Path | str = ".tracelore/cache/github",
         transport: httpx.BaseTransport | None = None,
+        offline: bool = False,
     ) -> None:
         headers = {
             "Accept": "application/vnd.github+json",
@@ -42,17 +43,27 @@ class GitHubClient:
         self._http = httpx.Client(base_url=API, headers=headers, timeout=20, transport=transport)
         self.requests = 0
         self.cache_hits = 0
+        # Offline: answer only from the cache (recorded fixtures), never the network, so
+        # evaluation runs are repeatable and free of rate limits.
+        self.offline = offline
 
     @classmethod
     def from_env(cls) -> GitHubClient:
         return cls(token=os.environ.get("GITHUB_TOKEN") or None,
-                   cache_dir=os.environ.get("TRACELORE_CACHE_DIR", ".tracelore/cache/github"))
+                   cache_dir=os.environ.get("TRACELORE_CACHE_DIR", ".tracelore/cache/github"),
+                   offline=os.environ.get("TRACELORE_GITHUB_OFFLINE", "") not in ("", "0"))
 
     def get(self, path: str, params: dict[str, Any] | None = None) -> Any:
         """GET a JSON resource. Returns None for 404."""
         key = hashlib.sha256(f"{path}?{json.dumps(params, sort_keys=True)}".encode()).hexdigest()
         cache_file = self.cache_dir / f"{key}.json"
-        cached = json.loads(cache_file.read_text()) if cache_file.exists() else None
+        cached = (json.loads(cache_file.read_text(encoding="utf-8"))
+                  if cache_file.exists() else None)
+        if self.offline:
+            if cached is None:
+                raise GitHubError(f"offline: no recorded GitHub response for {path}")
+            self.cache_hits += 1
+            return cached["body"]
         headers = {"If-None-Match": cached["etag"]} if cached and cached.get("etag") else {}
 
         try:
@@ -67,6 +78,8 @@ class GitHubClient:
             self.cache_hits += 1
             return cached["body"]
         if resp.status_code == 404:
+            # Recorded too, so offline replays see the same "not found".
+            cache_file.write_text(json.dumps({"etag": None, "body": None}), encoding="utf-8")
             return None
         if resp.is_error:
             if cached:
@@ -76,7 +89,8 @@ class GitHubClient:
             raise GitHubError(f"GitHub {resp.status_code} for {path}: {resp.text[:200]}")
 
         body = resp.json()
-        cache_file.write_text(json.dumps({"etag": resp.headers.get("etag"), "body": body}))
+        cache_file.write_text(json.dumps({"etag": resp.headers.get("etag"), "body": body}),
+                              encoding="utf-8")
         return body
 
     def get_all(self, path: str, max_pages: int = 5) -> list[Any]:

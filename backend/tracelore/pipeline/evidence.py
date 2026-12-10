@@ -43,6 +43,7 @@ class Evidence:
     url: str = ""
     author: str = ""
     date: str = ""
+    provenance: str = ""  # git | github | agent (filled in from `kind` when left empty)
 
 
 @dataclass
@@ -51,6 +52,7 @@ class EvidenceReport:
     pull_request: PullRequest | None
     evidence: list[Evidence] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    origin_message: str = ""   # full message of the origin commit (confidence rules read it)
 
 
 def _clip(text: str | None) -> str:
@@ -59,14 +61,18 @@ def _clip(text: str | None) -> str:
 
 
 def gather_evidence(
-    repo: Path | str, origin: Origin, client: GitHubClient | None
+    repo: Path | str,
+    origin: Origin,
+    client: GitHubClient | None,
+    include_review_comments: bool = True,
 ) -> EvidenceReport:
+    """include_review_comments=False is an evaluation ablation: skip line-anchored comments."""
     slug = repo_slug(repo)
     sha = origin.commit.sha
     base = f"https://github.com/{slug}" if slug else ""
     message = run_git(repo, ["show", "-s", "--format=%B", sha]).strip()
 
-    report = EvidenceReport(slug=slug, pull_request=None)
+    report = EvidenceReport(slug=slug, pull_request=None, origin_message=message)
     ev = report.evidence
     ev.append(Evidence(
         id=f"commit:{sha[:12]}", kind="commit", tier=1, relation="introduced_by",
@@ -88,12 +94,17 @@ def gather_evidence(
     skipped = {s.commit.sha for s in origin.skipped} | {s.commit.sha for s in origin.structural}
     shas = [h.sha for h in origin.history]
     split = shas.index(sha) if sha in shas else len(shas)
-    for i, h in enumerate(origin.history):
-        if h.sha == sha or h.sha in skipped:
-            continue
+    others = [h for h in origin.history if h.sha != sha and h.sha not in skipped]
+    messages = commit_messages(repo, [h.sha for h in others])
+    for h in others:
+        later = shas.index(h.sha) < split
+        relation = "modified_by" if later else "earlier_version"
+        if later and h.subject.lower().startswith("revert"):
+            relation = "reverted_by"
         ev.append(Evidence(id=f"commit:{h.sha[:12]}", kind="commit", tier=3,
-                           relation="modified_by" if i < split else "earlier_version",
-                           title=h.subject, url=f"{base}/commit/{h.sha}" if base else "",
+                           relation=relation, title=h.subject,
+                           excerpt=_clip(messages.get(h.sha, "")),
+                           url=f"{base}/commit/{h.sha}" if base else "",
                            author=h.author, date=h.date))
 
     if not slug or client is None:
@@ -107,7 +118,9 @@ def gather_evidence(
                            relation="introduced_in", title=pr.title, excerpt=_clip(pr.body),
                            url=pr.url, author=pr.author, date=(pr.merged_at or "")[:10]))
         code = [b.content for b in origin.lines]
-        for c in review_comments_for_lines(client, slug, pr.number, origin.path_at_origin, code):
+        anchored = (review_comments_for_lines(client, slug, pr.number, origin.path_at_origin, code)
+                    if include_review_comments else [])
+        for c in anchored:
             ev.append(Evidence(id=f"review_comment:{c['id']}", kind="review_comment", tier=1,
                                relation="reviewed_in", title=f"Review comment on PR #{pr.number}",
                                excerpt=_clip(c.get("body")), url=c.get("html_url", ""),
@@ -184,6 +197,22 @@ def _origin_diff(repo: Path | str, origin: Origin) -> str:
     return "\n".join(f"+{line}" for h in hunks for line in h.added)
 
 
+def commit_messages(repo: Path | str, shas: list[str]) -> dict[str, str]:
+    """Full messages for several commits in one git call."""
+    if not shas:
+        return {}
+    out = run_git(repo, ["show", "-s", "--format=%x1e%H%x1f%B", *shas])
+    messages = {}
+    for record in out.split("\x1e"):
+        full, sep, body = record.partition("\x1f")
+        if sep:
+            messages[full.strip()] = body.strip()
+    return messages
+
+
 def _sorted(report: EvidenceReport) -> EvidenceReport:
+    for e in report.evidence:
+        if not e.provenance:
+            e.provenance = "git" if e.kind in ("commit", "file") else "github"
     report.evidence.sort(key=lambda e: e.tier)   # stable: keeps gathering order inside a tier
     return report

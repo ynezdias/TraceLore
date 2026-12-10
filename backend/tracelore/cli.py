@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -189,6 +190,83 @@ def eval_origin(
                   f"TraceLore: [bold]{ours}/{n}[/bold] ({ours / n:.0%})")
     if ours < n:
         raise typer.Exit(2)
+
+
+def _split_target(target: str) -> tuple[str, int, int]:
+    path, sep, range_s = target.rpartition(":")
+    if not sep or not path:
+        raise typer.BadParameter("TARGET must look like FILE:LINE or FILE:START-END")
+    start, end = _parse_range(range_s)
+    return path, start, end
+
+
+@app.command()
+def ask(
+    target: str = typer.Argument(..., help="FILE:LINE or FILE:START-END"),
+    repo: Path = typer.Option(Path("."), exists=True, file_okay=False, help="Local git repo"),
+    rev: str = typer.Option("HEAD", "--rev", help="Revision to investigate at"),
+    question: str = typer.Option("", "--question", "-q", help="Your question (optional)"),
+    no_agent: bool = typer.Option(False, "--no-agent", help="Skip the gap-filling agent"),
+    no_verifier: bool = typer.Option(False, "--no-verifier", help="Skip the claim verifier"),
+    no_llm: bool = typer.Option(False, "--no-llm", help="Evidence only, no model calls"),
+    no_github: bool = typer.Option(False, "--no-github", help="Use git evidence only"),
+    json_out: Path | None = typer.Option(None, "--json", help="Also write the full result here"),
+) -> None:
+    """Explain why lines exist: an end-to-end answer with cited evidence (week 3 exit check)."""
+    from tracelore.investigation import (
+        DEFAULT_QUESTION,
+        InvestigationError,
+        Options,
+        investigate,
+    )
+    from tracelore.llm import default_llm
+
+    path, start, end = _split_target(target)
+    opts = Options(question=question or DEFAULT_QUESTION, use_agent=not no_agent,
+                   use_verifier=not no_verifier)
+    github = None if no_github else GitHubClient.from_env()
+    llm = None if no_llm else default_llm()
+    try:
+        result = investigate(repo, path, start, end, rev=rev, options=opts, llm=llm,
+                             github=github,
+                             on_step=lambda s: console.print(f"[dim]{s.at:>5.1f}s[/dim]  "
+                                                             f"{s.summary}"))
+    except (GitError, GitHubError, InvestigationError) as exc:
+        console.print(f"[red]error:[/red] {exc}")
+        raise typer.Exit(1) from exc
+
+    a = result.answer
+    by_id = {e.id: e for e in result.evidence}
+    if a.mode == "evidence_only":
+        border, title = "blue", "Evidence only"
+    else:
+        border = "yellow" if a.abstained else "green"
+        title = "No documented rationale" if a.abstained else "Answer"
+    console.print(Panel(a.summary, title=f"{title}: {path}:{start}-{end}", border_style=border))
+    if a.claims:
+        table = Table(title="Claims", title_justify="left")
+        for col in ("Claim", "Support", "Sources"):
+            table.add_column(col, overflow="fold")
+        for c in a.claims:
+            table.add_row(c.text, "[green]direct[/green]" if c.support == "direct"
+                          else "[yellow]inferred[/yellow]",
+                          "\n".join(f"{i} {by_id[i].url}" for i in c.source_ids))
+        console.print(table)
+    for item in a.limitations:
+        console.print(f"[yellow]Limitation:[/yellow] {item}")
+    for r in a.removed_claims:
+        console.print(f"[dim]Removed claim: {r.text} ({r.reason})[/dim]")
+    conf = a.confidence
+    console.print(f"Confidence: rationale documented [bold]{conf.rationale_documented}[/bold], "
+                  f"evidence completeness [bold]{conf.evidence_completeness}[/bold], "
+                  f"historical consistency [bold]{conf.historical_consistency}[/bold]")
+    u = result.usage
+    console.print(f"[dim]{result.duration_s:.1f}s, {u.calls} model calls, "
+                  f"{u.input_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens}"
+                  f" input / {u.output_tokens} output tokens, ~${u.cost_usd:.3f}[/dim]")
+    if json_out:
+        json_out.write_text(json.dumps(result.to_dict(), indent=2), encoding="utf-8")
+        console.print(f"[dim]Saved {json_out}[/dim]")
 
 
 @app.command()

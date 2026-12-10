@@ -47,8 +47,13 @@ def find_origin(
     rev: str = "HEAD",
     max_hops: int = MAX_HOPS,
     include_history: bool = True,
+    classify: bool = True,
 ) -> Origin:
-    """Find the commit that gave lines [start, end] of `path` their current meaning."""
+    """Find the commit that gave lines [start, end] of `path` their current meaning.
+
+    classify=False turns the cosmetic-commit classifier off (an evaluation ablation): the origin is
+    then simply the commit `git blame -w -M -C -C` returns, after the repo's ignore-revs.
+    """
     ignored: list[str] = load_ignore_revs(repo, rev)
     skipped: list[SkippedCommit] = []
     structural: list[SkippedCommit] = []
@@ -68,6 +73,9 @@ def find_origin(
         if sha in ignored:
             # git couldn't attribute the lines any further back than this commit.
             verdict = Verdict("meaningful", "earliest commit git can attribute these lines to")
+            break
+        if not classify:
+            verdict = Verdict("meaningful", "cosmetic-commit classifier disabled")
             break
 
         verdict = classify_commit(repo, sha, path_then, {b.orig_line for b in own})
