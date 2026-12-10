@@ -25,7 +25,6 @@ The key comes from GEMINI_API_KEY (or GOOGLE_API_KEY), created in Google AI Stud
 from __future__ import annotations
 
 import base64
-import math
 import os
 import random
 import re
@@ -99,7 +98,10 @@ class GeminiLLM:
     def _generate(self, model: str, contents: Any, config: Any,
                   budget: float | None = None) -> Any:
         per_attempt = request_timeout_s()
-        deadline = time.monotonic() + budget if budget else math.inf
+        # The whole call, retries included, fits in the caller's budget or, without one, in
+        # one request timeout: retrying 429/500s must not stretch a 60 s call to minutes. A
+        # fallback model (FallbackLLM) then gets its own window.
+        deadline = time.monotonic() + (budget or per_attempt)
         limit = f"its {budget:.0f}s budget" if budget else f"{per_attempt:.0f}s"
 
         def remaining() -> float:

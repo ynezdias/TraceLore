@@ -1,0 +1,1283 @@
+{
+  "created_at": "20261210-191746",
+  "repo": "https://github.com/pallets/flask",
+  "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+  "max_rpm": 10.0,
+  "versions": {
+    "provider": "gemini",
+    "model": "gemini-3.6-flash",
+    "verifier_model": "gemini-3.5-flash-lite",
+    "judge_model": "gemini-3.6-flash",
+    "free_tier": true,
+    "thinking": {
+      "agent": "low",
+      "synthesis": "low",
+      "verifier": "minimal",
+      "judge": "medium"
+    },
+    "fallbacks": [
+      "gemini-3.6-flash",
+      "gemini-3.5-flash-lite"
+    ]
+  },
+  "summary": {
+    "lines": 15,
+    "cited_answers": 12,
+    "abstained": 1,
+    "evidence_only": 3,
+    "errors": 0,
+    "cited_rate": 0.8,
+    "model_failure_rate": 0.2,
+    "fallback_rate": 0.4,
+    "fallbacks": [
+      {
+        "path": "src/flask/sansio/app.py",
+        "lines": [
+          639,
+          639
+        ],
+        "role": "synthesis",
+        "requested": "gemini-3.6-flash",
+        "used": "gemini-3.5-flash-lite",
+        "reason": "timeout",
+        "detail": "Gemini request timed out after 60s (DEADLINE_EXCEEDED; limit: 60s)"
+      },
+      {
+        "path": "src/flask/ctx.py",
+        "lines": [
+          498,
+          498
+        ],
+        "role": "synthesis",
+        "requested": "gemini-3.6-flash",
+        "used": "gemini-3.5-flash-lite",
+        "reason": "unavailable",
+        "detail": "Gemini gemini-3.6-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+      },
+      {
+        "path": "src/flask/config.py",
+        "lines": [
+          126,
+          126
+        ],
+        "role": "synthesis",
+        "requested": "gemini-3.6-flash",
+        "used": "gemini-3.5-flash-lite",
+        "reason": "unavailable",
+        "detail": "Gemini gemini-3.6-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+      },
+      {
+        "path": "src/flask/json/provider.py",
+        "lines": [
+          150,
+          150
+        ],
+        "role": "synthesis",
+        "requested": "gemini-3.6-flash",
+        "used": "gemini-3.5-flash-lite",
+        "reason": "unavailable",
+        "detail": "Gemini gemini-3.6-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+      },
+      {
+        "path": "src/flask/sansio/scaffold.py",
+        "lines": [
+          709,
+          709
+        ],
+        "role": "synthesis",
+        "requested": "gemini-3.6-flash",
+        "used": "gemini-3.5-flash-lite",
+        "reason": "unavailable",
+        "detail": "Gemini gemini-3.6-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+      },
+      {
+        "path": "src/flask/templating.py",
+        "lines": [
+          123,
+          123
+        ],
+        "role": "synthesis",
+        "requested": "gemini-3.6-flash",
+        "used": "gemini-3.5-flash-lite",
+        "reason": "unavailable",
+        "detail": "Gemini gemini-3.6-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+      }
+    ],
+    "answered_by": {
+      "gemini-3.5-flash-lite": 6,
+      "gemini-3.6-flash": 6
+    },
+    "under_45s": 7,
+    "under_60s": 9,
+    "latency_p50_s": 27.2237,
+    "latency_p95_s": 110.63419999999999,
+    "stage_p50_ms": {
+      "origin": 672.2,
+      "github": 1316.3,
+      "agent": 33085.2,
+      "synthesize": 11391.1,
+      "verify": 5127.7
+    },
+    "agent_stops": {
+      "time_budget": 5,
+      "no agent": 10
+    },
+    "tokens": {
+      "input": 39878,
+      "output": 4395,
+      "thinking": 95,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "model_calls": 26,
+    "cost_usd_total": 0.031266,
+    "cost_per_line_usd": 0.0020844,
+    "github_requests": 57
+  },
+  "records": [
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-10T19:02:24+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/sansio/app.py",
+      "lines": [
+        639,
+        639
+      ],
+      "question": "Why does this code exist?",
+      "mode": "full",
+      "abstained": false,
+      "origin_sha": "3b31df81aeccb889810b4b49ce6e608e67ebeeea",
+      "total_ms": 110634.2,
+      "stage_ms": {
+        "origin": 777.3,
+        "github": 1068.2,
+        "agent": 30109.6,
+        "synthesize": 67574.6,
+        "verify": 11035.5
+      },
+      "github_lookups": 3,
+      "github_requests": 3,
+      "cache_hits": 3,
+      "used_agent_loop": true,
+      "agent_tool_calls": 0,
+      "agent_stop": "time_budget",
+      "answered_by": "gemini-3.5-flash-lite",
+      "fallbacks": [
+        {
+          "role": "synthesis",
+          "requested": "gemini-3.6-flash",
+          "used": "gemini-3.5-flash-lite",
+          "reason": "timeout",
+          "detail": "Gemini request timed out after 60s (DEADLINE_EXCEEDED; limit: 60s)"
+        }
+      ],
+      "claims_drafted": 1,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 1,
+      "evidence_items": 9,
+      "model_calls": 2,
+      "tokens": {
+        "input": 2565,
+        "output": 304,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.00153,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "medium",
+        "evidence_completeness": "low",
+        "historical_consistency": "medium"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Origin undocumented (2011); current placement explained by PR #5917",
+      "summary": "This code checks if provide_automatic_options is None to allow view functions to opt out of the default OPTIONS method implementation. It was originally introduced to give view functions control over automatic options handling.",
+      "cited": true,
+      "limitations": [
+        "No pull request is linked to the origin commit commit:3b31df81aecc ('View functions can opt out of the default OPTIONS implementation'), and its message is only a subject line. Look for the discussion behind it: references in its message, related commits around 2011-07-14, or issues that mention it.",
+        "No pull request found for the origin commit, so its own rationale is only in its commit message; the block-change PR explains why the line sits in its current block",
+        "Gap-filling was stopped at its 30s time budget (0 tool calls), so some gaps were not looked into."
+      ],
+      "error": ""
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-10T19:03:16+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/app.py",
+      "lines": [
+        1092,
+        1092
+      ],
+      "question": "Why does this code exist?",
+      "mode": "full",
+      "abstained": false,
+      "origin_sha": "6a64969009bf1898bd302e6a9633f71942523f7f",
+      "total_ms": 51714.6,
+      "stage_ms": {
+        "origin": 443.2,
+        "github": 1324.8,
+        "agent": 33282.6,
+        "synthesize": 7067.0,
+        "verify": 9518.7
+      },
+      "github_lookups": 7,
+      "github_requests": 7,
+      "cache_hits": 0,
+      "used_agent_loop": true,
+      "agent_tool_calls": 1,
+      "agent_stop": "time_budget",
+      "answered_by": "gemini-3.6-flash",
+      "fallbacks": [],
+      "claims_drafted": 2,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 2,
+      "evidence_items": 8,
+      "model_calls": 3,
+      "tokens": {
+        "input": 6208,
+        "output": 517,
+        "thinking": 39,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.0053,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "high",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Documented rationale",
+      "summary": "The `make_default_options_response` method was updated to accept `ctx: AppContext` as a parameter so that request context is passed directly through internal dispatch methods instead of relying on context variables or global proxies. This change was made to improve performance, particularly for ASGI contexts like Quart, by avoiding the performance overhead of accessing context variables.",
+      "cited": true,
+      "limitations": [
+        "issue:5815 mentions #5812, which has not been looked at.",
+        "Gap-filling was stopped at its 30s time budget (1 tool call), so some gaps were not looked into."
+      ],
+      "error": ""
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-10T19:03:25+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/helpers.py",
+      "lines": [
+        543,
+        543
+      ],
+      "question": "Why does this code exist?",
+      "mode": "full",
+      "abstained": false,
+      "origin_sha": "fc82dd50e39700b14799df17578e2497b8f0248c",
+      "total_ms": 9425.5,
+      "stage_ms": {
+        "origin": 744.2,
+        "github": 1570.9,
+        "synthesize": 1835.3,
+        "verify": 5127.7
+      },
+      "github_lookups": 3,
+      "github_requests": 3,
+      "cache_hits": 0,
+      "used_agent_loop": false,
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "gemini-3.6-flash",
+      "fallbacks": [],
+      "claims_drafted": 1,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 1,
+      "evidence_items": 10,
+      "model_calls": 2,
+      "tokens": {
+        "input": 2379,
+        "output": 248,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.002362,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "high",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Documented rationale",
+      "summary": "The `send_from_directory` function definition was updated in PR #4019 to re-add the deprecated `filename` parameter. This allowed adding a deprecation warning so that it could be removed in a later release.",
+      "cited": true,
+      "limitations": [],
+      "error": ""
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-10T19:12:31+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/ctx.py",
+      "lines": [
+        498,
+        498
+      ],
+      "question": "Why does this code exist?",
+      "mode": "full",
+      "abstained": false,
+      "origin_sha": "c2705ffd9ce1dc8476cb29eaf5ff5d4c719852d9",
+      "total_ms": 546311.0,
+      "stage_ms": {
+        "origin": 1053.9,
+        "github": 2283.8,
+        "synthesize": 541861.8,
+        "verify": 975.8
+      },
+      "github_lookups": 6,
+      "github_requests": 6,
+      "cache_hits": 2,
+      "used_agent_loop": false,
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "gemini-3.5-flash-lite",
+      "fallbacks": [
+        {
+          "role": "synthesis",
+          "requested": "gemini-3.6-flash",
+          "used": "gemini-3.5-flash-lite",
+          "reason": "unavailable",
+          "detail": "Gemini gemini-3.6-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+        }
+      ],
+      "claims_drafted": 2,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 2,
+      "evidence_items": 13,
+      "model_calls": 2,
+      "tokens": {
+        "input": 4656,
+        "output": 402,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.002402,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "high",
+        "historical_consistency": "medium"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Documented rationale",
+      "summary": "The code resets the application context variable token when popping or exiting the context, which was introduced to merge the separate app and request contexts into a single unified context class.",
+      "cited": true,
+      "limitations": [
+        "No limitations found in the provided evidence regarding this specific line."
+      ],
+      "error": ""
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-10T19:12:46+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/config.py",
+      "lines": [
+        126,
+        126
+      ],
+      "question": "Why does this code exist?",
+      "mode": "full",
+      "abstained": false,
+      "origin_sha": "08a283af5efc999d4f1e29275317a5c0c05c6f7b",
+      "total_ms": 14600.4,
+      "stage_ms": {
+        "origin": 862.9,
+        "github": 1274.2,
+        "synthesize": 11391.1,
+        "verify": 913.7
+      },
+      "github_lookups": 3,
+      "github_requests": 3,
+      "cache_hits": 0,
+      "used_agent_loop": false,
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "gemini-3.5-flash-lite",
+      "fallbacks": [
+        {
+          "role": "synthesis",
+          "requested": "gemini-3.6-flash",
+          "used": "gemini-3.5-flash-lite",
+          "reason": "unavailable",
+          "detail": "Gemini gemini-3.6-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+        }
+      ],
+      "claims_drafted": 1,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 1,
+      "evidence_items": 11,
+      "model_calls": 2,
+      "tokens": {
+        "input": 3512,
+        "output": 242,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.001659,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "high",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Documented rationale",
+      "summary": "The `from_prefixed_env` method was added to allow loading environment variables into the application configuration, reflecting a popular modern practice for configuring web applications.",
+      "cited": true,
+      "limitations": [],
+      "error": ""
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-10T19:13:13+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/sessions.py",
+      "lines": [
+        362,
+        362
+      ],
+      "question": "Why does this code exist?",
+      "mode": "full",
+      "abstained": false,
+      "origin_sha": "b707bf443afe856b77e09b7a41592f10d46e02df",
+      "total_ms": 27223.7,
+      "stage_ms": {
+        "origin": 632.6,
+        "github": 1456.6,
+        "synthesize": 24066.7,
+        "verify": 919.1
+      },
+      "github_lookups": 4,
+      "github_requests": 4,
+      "cache_hits": 0,
+      "used_agent_loop": false,
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "gemini-3.6-flash",
+      "fallbacks": [],
+      "claims_drafted": 1,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 1,
+      "evidence_items": 16,
+      "model_calls": 2,
+      "tokens": {
+        "input": 3888,
+        "output": 319,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.003457,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "high",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Documented rationale",
+      "summary": "This line is part of passing cookie options to `delete_cookie` when an empty session is saved. It was updated in a commit that preserved the `httponly` flag when deleting the session cookie.",
+      "cited": true,
+      "limitations": [
+        "The parameter `samesite` itself was added in an earlier commit (22987b68173e), but details beyond its title are not fully documented in the provided evidence."
+      ],
+      "error": ""
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-10T19:13:33+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/json/provider.py",
+      "lines": [
+        150,
+        150
+      ],
+      "question": "Why does this code exist?",
+      "mode": "full",
+      "abstained": true,
+      "origin_sha": "69f9845ef2da3051d74d4dade3e88ccf5b2ee3de",
+      "total_ms": 19450.2,
+      "stage_ms": {
+        "origin": 963.5,
+        "github": 1263.5,
+        "synthesize": 16069.8,
+        "verify": 1021.1
+      },
+      "github_lookups": 3,
+      "github_requests": 3,
+      "cache_hits": 0,
+      "used_agent_loop": false,
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "gemini-3.5-flash-lite",
+      "fallbacks": [
+        {
+          "role": "synthesis",
+          "requested": "gemini-3.6-flash",
+          "used": "gemini-3.5-flash-lite",
+          "reason": "unavailable",
+          "detail": "Gemini gemini-3.6-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+        }
+      ],
+      "claims_drafted": 1,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 1,
+      "evidence_items": 2,
+      "model_calls": 2,
+      "tokens": {
+        "input": 2946,
+        "output": 238,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.001479,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "medium",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "No documented rationale",
+      "summary": "These lines were introduced in commit 69f9845ef2 (\"add json provider interface\", David Lord, 2022-07-13). The history does not record why: no pull request, issue or review discussion explains the change.",
+      "cited": true,
+      "limitations": [
+        "No documented rationale for this change was found in git or GitHub.",
+        "No specific rationale is documented for why sort_keys defaults to True specifically."
+      ],
+      "error": ""
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-10T19:14:59+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/cli.py",
+      "lines": [
+        698,
+        698
+      ],
+      "question": "Why does this code exist?",
+      "mode": "full",
+      "abstained": false,
+      "origin_sha": "2c3160304278d323da8485057770926d1b582579",
+      "total_ms": 86694.9,
+      "stage_ms": {
+        "origin": 608.0,
+        "github": 1516.3,
+        "agent": 32741.9,
+        "synthesize": 32385.8,
+        "verify": 19316.0
+      },
+      "github_lookups": 4,
+      "github_requests": 4,
+      "cache_hits": 0,
+      "used_agent_loop": true,
+      "agent_tool_calls": 0,
+      "agent_stop": "time_budget",
+      "answered_by": "gemini-3.6-flash",
+      "fallbacks": [],
+      "claims_drafted": 3,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 3,
+      "evidence_items": 13,
+      "model_calls": 2,
+      "tokens": {
+        "input": 3070,
+        "output": 580,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.003746,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "high",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Documented rationale",
+      "summary": "The `load_dotenv` function signature was updated to change environment file precedence. Previously, passing a custom path via `-e` had lowest precedence and did not override default dotenv files. Issue #5628 addressed this so that custom paths take precedence over `.env` and `.flaskenv` while also allowing default files to be loaded alongside a custom path via `load_defaults=True`.",
+      "cited": true,
+      "limitations": [
+        "issue:5628 mentions #5532, which has not been looked at.",
+        "Gap-filling was stopped at its 30s time budget (0 tool calls), so some gaps were not looked into."
+      ],
+      "error": ""
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-10T19:15:11+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/wrappers.py",
+      "lines": [
+        55,
+        55
+      ],
+      "question": "Why does this code exist?",
+      "mode": "full",
+      "abstained": false,
+      "origin_sha": "c7a53888a1a514619b0611fd8b7928592f4ed612",
+      "total_ms": 11666.9,
+      "stage_ms": {
+        "origin": 672.2,
+        "github": 1650.0,
+        "synthesize": 2290.9,
+        "verify": 6924.5
+      },
+      "github_lookups": 4,
+      "github_requests": 4,
+      "cache_hits": 0,
+      "used_agent_loop": false,
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "gemini-3.6-flash",
+      "fallbacks": [],
+      "claims_drafted": 2,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 2,
+      "evidence_items": 3,
+      "model_calls": 2,
+      "tokens": {
+        "input": 1879,
+        "output": 405,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.002357,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "high",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Documented rationale",
+      "summary": "This line initializes `_max_content_length` as an internal attribute on Flask's Request class to allow per-request limit overrides. It is part of a larger change expanding Flask's configuration support and per-request control over Werkzeug's form parsing limit settings.",
+      "cited": true,
+      "limitations": [],
+      "error": ""
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-10T19:15:52+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/views.py",
+      "lines": [
+        56,
+        56
+      ],
+      "question": "Why does this code exist?",
+      "mode": "full",
+      "abstained": false,
+      "origin_sha": "44ffe6c6d6c90a414de32db1b03d5978f8770271",
+      "total_ms": 41304.9,
+      "stage_ms": {
+        "origin": 632.3,
+        "github": 958.9,
+        "synthesize": 31188.6,
+        "verify": 8396.5
+      },
+      "github_lookups": 3,
+      "github_requests": 3,
+      "cache_hits": 0,
+      "used_agent_loop": false,
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "gemini-3.6-flash",
+      "fallbacks": [],
+      "claims_drafted": 2,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 2,
+      "evidence_items": 5,
+      "model_calls": 2,
+      "tokens": {
+        "input": 1821,
+        "output": 469,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.002614,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "medium",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Documented rationale",
+      "summary": "The line defines the type annotation for `provide_automatic_options` on class-based views as a class variable. The current syntax using `t.ClassVar[bool | None]` was added as part of a codebase-wide update to use postponed evaluation of annotations. Initial type hints for Flask were originally added from Quart to make it easier for users to correctly use Flask.",
+      "cited": true,
+      "limitations": [
+        "The available evidence does not include the pull request or commit message details explaining the original non-annotated introduction of `provide_automatic_options` in commit 75f537fb87ea."
+      ],
+      "error": ""
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-10T19:16:04+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/sansio/scaffold.py",
+      "lines": [
+        709,
+        709
+      ],
+      "question": "Why does this code exist?",
+      "mode": "full",
+      "abstained": false,
+      "origin_sha": "6000e80acf931b05b4911c3fa7f3ba33e2b80e64",
+      "total_ms": 11670.3,
+      "stage_ms": {
+        "origin": 596.8,
+        "github": 1113.5,
+        "synthesize": 8798.2,
+        "verify": 1022.6
+      },
+      "github_lookups": 3,
+      "github_requests": 3,
+      "cache_hits": 0,
+      "used_agent_loop": false,
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "gemini-3.5-flash-lite",
+      "fallbacks": [
+        {
+          "role": "synthesis",
+          "requested": "gemini-3.6-flash",
+          "used": "gemini-3.5-flash-lite",
+          "reason": "unavailable",
+          "detail": "Gemini gemini-3.6-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+        }
+      ],
+      "claims_drafted": 1,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 1,
+      "evidence_items": 4,
+      "model_calls": 2,
+      "tokens": {
+        "input": 1606,
+        "output": 205,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.000994,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "medium",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Documented rationale",
+      "summary": "The function definition was added to address mypy strict findings as part of enabling mypy's strict mode.",
+      "cited": true,
+      "limitations": [],
+      "error": ""
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-10T19:17:00+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/templating.py",
+      "lines": [
+        123,
+        123
+      ],
+      "question": "Why does this code exist?",
+      "mode": "full",
+      "abstained": false,
+      "origin_sha": "6a64969009bf1898bd302e6a9633f71942523f7f",
+      "total_ms": 55719.2,
+      "stage_ms": {
+        "origin": 580.3,
+        "github": 1854.5,
+        "agent": 33933.2,
+        "synthesize": 18327.1,
+        "verify": 890.0
+      },
+      "github_lookups": 7,
+      "github_requests": 7,
+      "cache_hits": 7,
+      "used_agent_loop": true,
+      "agent_tool_calls": 1,
+      "agent_stop": "time_budget",
+      "answered_by": "gemini-3.5-flash-lite",
+      "fallbacks": [
+        {
+          "role": "synthesis",
+          "requested": "gemini-3.6-flash",
+          "used": "gemini-3.5-flash-lite",
+          "reason": "unavailable",
+          "detail": "Gemini gemini-3.6-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+        }
+      ],
+      "claims_drafted": 2,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 2,
+      "evidence_items": 9,
+      "model_calls": 3,
+      "tokens": {
+        "input": 5348,
+        "output": 466,
+        "thinking": 56,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.003366,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "high",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Documented rationale",
+      "summary": "The `_render` function takes `ctx: AppContext` as a parameter to pass the context explicitly through dispatch methods rather than accessing global context proxies. This change aims to improve performance, particularly for ASGI frameworks like Quart.",
+      "cited": true,
+      "limitations": [
+        "issue:5815 mentions #5812, which has not been looked at.",
+        "Gap-filling was stopped at its 30s time budget (1 tool call), so some gaps were not looked into."
+      ],
+      "error": ""
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-10T19:17:05+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/testing.py",
+      "lines": [
+        136,
+        136
+      ],
+      "question": "Why does this code exist?",
+      "mode": "evidence_only",
+      "abstained": true,
+      "origin_sha": "77237093da25438c88b0a74c374a397d4bf823eb",
+      "total_ms": 5306.2,
+      "stage_ms": {
+        "origin": 624.5,
+        "github": 1316.3,
+        "synthesize": 3226.5
+      },
+      "github_lookups": 3,
+      "github_requests": 3,
+      "cache_hits": 0,
+      "used_agent_loop": false,
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "",
+      "fallbacks": [],
+      "claims_drafted": 0,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 1,
+      "evidence_items": 4,
+      "model_calls": 0,
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.0,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "medium",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Evidence only",
+      "summary": "These lines were introduced in commit 77237093da (\"Add initial type hints\", pgjones, 2021-04-24). No model was used, so the evidence below has not been interpreted; read it directly.",
+      "cited": false,
+      "limitations": [
+        "The model could not be used (Gemini daily quota used up; it resets at midnight Pacific time (rerun the benchmark with --resume then)), so the evidence is shown without an explanation."
+      ],
+      "error": ""
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-10T19:17:40+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/debughelpers.py",
+      "lines": [
+        23,
+        23
+      ],
+      "question": "Why does this code exist?",
+      "mode": "evidence_only",
+      "abstained": true,
+      "origin_sha": "2e022cb2727cfa99355261f2c18d1e0fc56e82ee",
+      "total_ms": 35121.0,
+      "stage_ms": {
+        "origin": 1208.8,
+        "github": 499.6,
+        "agent": 33085.2,
+        "synthesize": 193.8
+      },
+      "github_lookups": 1,
+      "github_requests": 1,
+      "cache_hits": 0,
+      "used_agent_loop": true,
+      "agent_tool_calls": 0,
+      "agent_stop": "time_budget",
+      "answered_by": "",
+      "fallbacks": [],
+      "claims_drafted": 0,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 1,
+      "evidence_items": 1,
+      "model_calls": 0,
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.0,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "low",
+        "evidence_completeness": "low",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Evidence only",
+      "summary": "These lines were introduced in commit 2e022cb272 (\"Added debughelpers.  Flask will now tell you if you forget enctype\", Armin Ronacher, 2011-08-05). No model was used, so the evidence below has not been interpreted; read it directly.",
+      "cited": false,
+      "limitations": [
+        "No pull request found for the origin commit; the commit message is the only discussion on record",
+        "The model could not be used (Gemini daily quota used up; it resets at midnight Pacific time (rerun the benchmark with --resume then)), so the evidence is shown without an explanation."
+      ],
+      "error": ""
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-10T19:17:46+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/app.py",
+      "lines": [
+        880,
+        880
+      ],
+      "question": "Why does this code exist?",
+      "mode": "evidence_only",
+      "abstained": true,
+      "origin_sha": "77237093da25438c88b0a74c374a397d4bf823eb",
+      "total_ms": 5938.7,
+      "stage_ms": {
+        "origin": 2718.2,
+        "github": 1296.3,
+        "synthesize": 1743.7
+      },
+      "github_lookups": 3,
+      "github_requests": 3,
+      "cache_hits": 3,
+      "used_agent_loop": false,
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "",
+      "fallbacks": [],
+      "claims_drafted": 0,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 1,
+      "evidence_items": 4,
+      "model_calls": 0,
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.0,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "medium",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Evidence only",
+      "summary": "These lines were introduced in commit 77237093da (\"Add initial type hints\", pgjones, 2021-04-24). No model was used, so the evidence below has not been interpreted; read it directly.",
+      "cited": false,
+      "limitations": [
+        "The model could not be used (Gemini daily quota used up; it resets at midnight Pacific time (rerun the benchmark with --resume then)), so the evidence is shown without an explanation."
+      ],
+      "error": ""
+    }
+  ]
+}

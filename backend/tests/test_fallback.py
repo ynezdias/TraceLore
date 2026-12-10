@@ -193,3 +193,16 @@ def test_results_json_records_who_answered_and_judged(make_repo, tmp_path):
         (s, role, models.model, "fake-lite") for s in ("b0", "b1") for role in ("synthesis",
                                                                                   "judge")}
     assert "Fallback rate" in (pub / "results.md").read_text(encoding="utf-8")
+
+
+def test_retries_never_stretch_a_call_past_one_request_timeout(monkeypatch):
+    """Live run: a 503 fell back to flash-lite, whose 429 retries then took 9 minutes. Without
+    a caller budget, the whole call (retries included) now fits in TRACELORE_LLM_TIMEOUT_S."""
+    monkeypatch.setenv("TRACELORE_LLM_TIMEOUT_S", "60")
+    sleeps = []
+    retry_info = {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "75s"}
+    llm, fake = gemini(api_error(429, "RESOURCE_EXHAUSTED", [retry_info]), sleeps=sleeps)
+    with pytest.raises(LLMTimeout, match="would pass 60s"):
+        llm.create(model="gemini-3.5-flash-lite", max_tokens=10,
+                   messages=[{"role": "user", "content": "hi"}])
+    assert sleeps == [] and len(fake.calls) == 1
