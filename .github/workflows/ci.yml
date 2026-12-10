@@ -39,18 +39,30 @@ jobs:
   # Replays recorded GitHub and model responses for the questions marked `ci: true`:
   # no network calls to either API, no cost. Runs once fixtures have been recorded with
   # `tracelore bench run` (see eval/README.md).
+  # hashFiles() is not allowed in a job-level `if`, so a step checks for fixtures instead.
   eval-replay:
     runs-on: ubuntu-latest
-    if: hashFiles('eval/fixtures/llm/**') != ''
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Check for recorded fixtures
+        id: fixtures
+        run: |
+          if find eval/fixtures/llm -type f 2>/dev/null | grep -q .; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No recorded fixtures yet; skipping the replay benchmark."
+          fi
+      - if: steps.fixtures.outputs.present == 'true'
+        uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install -e "backend/.[dev]"
+      - if: steps.fixtures.outputs.present == 'true'
+        run: pip install -e "backend/.[dev]"
       - name: Clone benchmark repositories (full history is needed for blame)
+        if: steps.fixtures.outputs.present == 'true'
         run: git clone --quiet https://github.com/pallets/flask "$HOME/flask"
       - name: Benchmark (replay)
+        if: steps.fixtures.outputs.present == 'true'
         working-directory: backend
         run: >
           tracelore bench run ../eval/benchmark/questions --ci --replay
