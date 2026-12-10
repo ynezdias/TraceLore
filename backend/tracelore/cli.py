@@ -270,6 +270,18 @@ def ask(
 
 
 @app.command()
+def serve(
+    host: str = typer.Option("127.0.0.1", help="Interface to bind"),
+    port: int = typer.Option(8000, help="Port"),
+    reload: bool = typer.Option(False, help="Auto-reload on code changes (development)"),
+) -> None:
+    """Run the TraceLore API server (needs the 'server' extra)."""
+    import uvicorn
+
+    uvicorn.run("tracelore.api.app:app", host=host, port=port, reload=reload)
+
+
+@app.command()
 def version() -> None:
     """Print the TraceLore version."""
     console.print(f"tracelore {__version__}")
