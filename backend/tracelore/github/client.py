@@ -41,8 +41,9 @@ class GitHubClient:
         self.cache_dir = Path(cache_dir)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self._http = httpx.Client(base_url=API, headers=headers, timeout=20, transport=transport)
-        self.requests = 0
-        self.cache_hits = 0
+        self.lookups = 0        # every get() call
+        self.requests = 0       # HTTP requests actually sent (a 304 is one, but costs no quota)
+        self.cache_hits = 0     # answered from the cache: offline replay or 304 Not Modified
         # Offline: answer only from the cache (recorded fixtures), never the network, so
         # evaluation runs are repeatable and free of rate limits.
         self.offline = offline
@@ -55,6 +56,7 @@ class GitHubClient:
 
     def get(self, path: str, params: dict[str, Any] | None = None) -> Any:
         """GET a JSON resource. Returns None for 404."""
+        self.lookups += 1
         key = hashlib.sha256(f"{path}?{json.dumps(params, sort_keys=True)}".encode()).hexdigest()
         cache_file = self.cache_dir / f"{key}.json"
         cached = (json.loads(cache_file.read_text(encoding="utf-8"))

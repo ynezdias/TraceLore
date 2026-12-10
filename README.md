@@ -99,16 +99,16 @@ docs/             # project plan and roadmap
 ## Evaluation
 
 TraceLore is compared with a `git blame` + LLM summary baseline (B0), phase 1 without the agent
-or verifier (B1), and ablations without the classifier, review comments or verifier. Metrics:
-origin-commit accuracy, evidence recall@5, citation precision, abstention F1, latency, and cost
-per question. How to label questions and run it: [eval/README.md](eval/README.md).
+or verifier (B1), and ablations without the classifier, review comments or verifier, on
+hand-labeled questions (`tracelore label new` times how long each took to answer by hand).
 
-| System | Origin accuracy | Evidence recall@5 | Citation precision | Abstention F1 | Latency p50 | Cost / question |
-|---|---|---|---|---|---|---|
-| B0 | pending | pending | pending | pending | pending | pending |
-| TraceLore | pending | pending | pending | pending | pending | pending |
+Measured: origin-commit accuracy, evidence recall@5, citation precision, abstention accuracy,
+claims removed by the checker, latency per stage, cost, GitHub calls and cache hit rate, share
+answered without the agent loop, and time saved against the manual answer.
 
-Results will be filled in from `tracelore bench run` once the benchmark is labeled.
+**Results: [eval/results.md](eval/results.md)**, written by the latest full `tracelore bench run`.
+None yet: the benchmark is still being labeled. How to label and run it:
+[eval/README.md](eval/README.md).
 
 ## License
 

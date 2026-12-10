@@ -72,9 +72,9 @@ def test_score_metrics():
     assert s["abstention_f1"] == 1.0
     assert s["latency_p50_s"] in (10, 20) and s["latency_p95_s"] == 20
     assert abs(s["cost_per_question_usd"] - 0.3) < 1e-9
-    assert s["manual_time_mean_s"] == 300
+    assert s["manual_time_median_s"] == 300 and s["abstention_accuracy"] == 1.0
     table = results_table({"full": s})
-    assert "| full | 50% | 100% | 50% | 1.00 |" in table and "1/3" in table
+    assert "| full | 50% | 100% | 50% | 100% | 1.00 |" in table and "1/3" in table
 
 
 def test_run_benchmark_end_to_end(make_repo, tmp_path):

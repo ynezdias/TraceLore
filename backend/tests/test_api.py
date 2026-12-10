@@ -11,6 +11,7 @@ from tracelore.api import app as api
 from tracelore.api.db import Repository, make_sessionmaker
 from tracelore.api.repos import RepoError, parse_repo_url
 from tracelore.llm import ScriptedLLM
+from tracelore.metrics import metrics_path
 
 
 class InlineExecutor:
@@ -107,6 +108,11 @@ def test_investigation_runs_and_streams_steps(client, make_repo, tmp_path):
     assert inv["answer"]["claims"][0]["source_ids"] == ["pr:7"]
     assert "pr:7" in {e["id"] for e in inv["evidence"]}
     assert inv["steps"] and inv["steps"][-1]["phase"] == "done"
+    m = inv["metrics"]                     # saved on the investigation and logged
+    assert m["schema_version"] == 1 and m["source"] == "api"
+    assert m["repo"] == "https://github.com/a/b" and m["claims_drafted"] == 1
+    logged = [json.loads(x) for x in metrics_path().read_text().splitlines()]
+    assert logged == [m]
 
     with client.stream("GET", f"/api/investigations/{inv_id}/events") as resp:
         text = "".join(resp.iter_text())

@@ -8,13 +8,19 @@ Systems
   no_review_comments  full, without line-anchored review comments
   no_verifier         full, without the verifier pass
 
-Metrics
-  origin accuracy     predicted origin SHA matches the gold SHA
-  evidence recall@5   share of gold artifacts among the top 5 evidence items
-  citation precision  share of claims a judge model finds supported by their cited excerpts
-                      (every judgment is saved, so a sample can be checked by hand)
-  abstention F1       F1 of "abstain" against gold answerable=false
-  latency, cost       wall time and LLM cost per question
+Metrics (a metric with no data is reported as empty, never as zero)
+  origin accuracy       predicted origin SHA matches the gold SHA
+  evidence recall@5     share of gold artifacts among the top 5 evidence items
+  citation precision    share of claims a judge model finds supported by their cited excerpts
+                        (every judgment is saved, so a sample can be checked by hand)
+  abstention accuracy   abstained exactly when gold says answerable=false
+  abstention F1         F1 of "abstain" against gold answerable=false
+  claims removed        per answer, by the citation check plus the fact-checking verifier
+  latency, cost         wall time and LLM cost per question; p50 of each pipeline stage
+  GitHub                calls per question and cache hit rate
+  no agent loop         share of questions answered without the gap-filling agent
+  time saved            median of (manual_minutes - TraceLore's time), only for questions
+                        whose manual_minutes was recorded
 """
 
 from __future__ import annotations
@@ -85,6 +91,7 @@ class Prediction:
     usage: dict[str, Any] = field(default_factory=dict)
     error: str = ""
     judgments: list[dict[str, Any]] = field(default_factory=list)
+    metrics: dict[str, Any] = field(default_factory=dict)   # Result.metrics, measured live
 
 
 def load_questions(directory: Path | str) -> tuple[list[Question], list[str]]:
@@ -122,8 +129,10 @@ def resolve_repo(q: Question, repo_map: dict[str, str], clone_dir: Path) -> Path
 # -- systems -----------------------------------------------------------------------------------
 
 
-def run_b0(repo: Path, q: Question, llm: LLM) -> tuple[str, list[Evidence], Answer, Usage]:
+def run_b0(repo: Path, q: Question, llm: LLM,
+           ) -> tuple[str, list[Evidence], Answer, Usage, dict[str, Any]]:
     """git blame on the line, then an LLM summarizes that commit. No verifier."""
+    t0 = time.monotonic()
     sha_rev, code = read_selection(repo, q.rev, q.path, q.start, q.end)
     sha = plain_blame_sha(str(repo), sha_rev, q.path, q.start, q.end)
     info = commit_info(repo, sha)
@@ -139,12 +148,20 @@ def run_b0(repo: Path, q: Question, llm: LLM) -> tuple[str, list[Evidence], Answ
     report = EvidenceReport(slug=slug, pull_request=None, evidence=[ev], origin_message=message)
     context = (f"Selected lines {q.start}-{q.end} of {q.path}:\n" + "\n".join(code)
                + f"\n\nLast commit to touch them (git blame): commit:{sha[:12]}")
+    t1 = time.monotonic()
     draft, usage = synthesize(llm, model=DEFAULT_MODEL, question=q.question, context=context,
                               evidence=[ev])
+    t2 = time.monotonic()
     claims, removed = check_citations(draft, [ev])
     answer = finalize(origin=origin, report=report, evidence=[ev], draft=draft, claims=claims,
                       removed=removed)
-    return sha, [ev], answer, usage
+    metrics = {"stage_ms": {"origin": round((t1 - t0) * 1000, 1),
+                            "synthesize": round((t2 - t1) * 1000, 1)},
+               "github_lookups": 0, "github_requests": 0, "cache_hits": 0,
+               "used_agent_loop": False, "agent_tool_calls": 0,
+               "claims_drafted": len(draft.get("claims") or []),
+               "claims_removed": {"citation_check": len(removed), "fact_check": 0}}
+    return sha, [ev], answer, usage, metrics
 
 
 def system_options(system: str, question: str) -> Options:
@@ -168,12 +185,13 @@ def run_one(system: str, q: Question, repo: Path, llm: LLM, github: GitHubClient
     t0 = time.monotonic()
     try:
         if system == "b0":
-            sha, evidence, answer, usage = run_b0(repo, q, llm)
+            sha, evidence, answer, usage, pred.metrics = run_b0(repo, q, llm)
         else:
             result = investigate(repo, q.path, q.start, q.end, rev=q.rev, llm=llm, github=github,
                                  options=system_options(system, q.question))
             sha, evidence, answer, usage = (result.origin.commit.sha, result.evidence,
                                             result.answer, result.usage)
+            pred.metrics = result.metrics
         pred.latency_s = time.monotonic() - t0
         pred.origin_sha, pred.evidence_ids = sha, [e.id for e in evidence]
         pred.answer = answer.model_dump()
@@ -226,9 +244,17 @@ def _pct(values: list[float], q: float) -> float | None:
     return values[min(len(values) - 1, round(q * (len(values) - 1)))]
 
 
+STAGES = ["origin", "github", "agent", "synthesize", "verify"]
+
+
 def score(questions: list[Question], preds: list[Prediction]) -> dict[str, Any]:
     by_q = {q.id: q for q in questions}
     ok = [p for p in preds if not p.error]
+    mean = statistics.fmean
+
+    def avg(values: list[float]) -> float | None:
+        return mean(values) if values else None
+
     origin = [p.origin_sha.startswith(by_q[p.question_id].gold_origin) for p in ok]
     recalls = []
     for p in ok:
@@ -243,45 +269,130 @@ def score(questions: list[Question], preds: list[Prediction]) -> dict[str, Any]:
                for p in ok]
     latency = [p.latency_s for p in ok]
     cost = [p.usage.get("cost_usd", 0.0) for p in ok]
-    manual = [by_q[p.question_id].manual_minutes * 60 for p in ok
-              if by_q[p.question_id].manual_minutes]
-    mean = statistics.fmean
+
+    # Time saved: only questions where the labeler recorded how long the manual answer took.
+    timed = [(by_q[p.question_id].manual_minutes * 60, p.latency_s) for p in ok
+             if by_q[p.question_id].manual_minutes > 0]
+
+    measured = [p for p in ok if p.metrics]
+    stage_p50 = {st: _pct([p.metrics["stage_ms"][st] for p in measured
+                           if st in p.metrics.get("stage_ms", {})], 0.5) for st in STAGES}
+    lookups = sum(p.metrics.get("github_lookups", 0) for p in measured)
+    hits = sum(p.metrics.get("cache_hits", 0) for p in measured)
+    # Claims removed per answer: only answers the model actually wrote.
+    written = [p for p in measured if p.answer and p.answer.get("mode", "full") == "full"]
+    removed_cite = [p.metrics.get("claims_removed", {}).get("citation_check", 0) for p in written]
+    removed_fact = [p.metrics.get("claims_removed", {}).get("fact_check", 0) for p in written]
+
     return {
         "questions": len(preds), "errors": len(preds) - len(ok),
-        "origin_accuracy": mean(origin) if origin else None,
-        "evidence_recall_at_5": mean(recalls) if recalls else None,
-        "citation_precision": mean(supported) if supported else None,
+        "origin_accuracy": avg(origin),
+        "evidence_recall_at_5": avg(recalls),
+        "citation_precision": avg(supported),
         "claims_judged": len(judged),
+        "abstention_accuracy": avg([g == d for g, d in abstain]),
         "abstention_f1": _f1(abstain),
+        "claims_drafted_per_answer": avg([p.metrics.get("claims_drafted", 0) for p in written]),
+        "claims_removed_per_answer": avg([a + b for a, b in zip(removed_cite, removed_fact,
+                                                                 strict=True)]),
+        "claims_removed_by_citation_check": avg(removed_cite),
+        "claims_removed_by_fact_check": avg(removed_fact),
         "latency_p50_s": _pct(latency, 0.5), "latency_p95_s": _pct(latency, 0.95),
-        "cost_per_question_usd": mean(cost) if cost else None,
-        "manual_time_mean_s": mean(manual) if manual else None,
+        "stage_p50_ms": stage_p50,
+        "cost_per_question_usd": avg(cost),
+        "github_requests_per_question": avg([p.metrics.get("github_requests", 0)
+                                             for p in measured]),
+        "github_cache_hit_rate": hits / lookups if lookups else None,
+        "no_agent_loop_share": avg([not p.metrics.get("used_agent_loop") for p in measured]),
+        "questions_timed": len(timed),
+        "manual_time_median_s": statistics.median([m for m, _ in timed]) if timed else None,
+        "time_saved_median_s": statistics.median([m - t for m, t in timed]) if timed else None,
     }
 
 
-def results_table(scores: dict[str, dict[str, Any]]) -> str:
-    def fmt(v: Any, kind: str) -> str:
-        if v is None:
-            return "–"
-        return {"pct": f"{v:.0%}", "f": f"{v:.2f}", "s": f"{v:.1f}s", "usd": f"${v:.3f}"}[kind]
+def _fmt(v: Any, kind: str) -> str:
+    if v is None:
+        return "–"
+    if kind == "pct":
+        return f"{v:.0%}"
+    if kind == "f":
+        return f"{v:.2f}"
+    if kind == "s":
+        return f"{v:.1f}s"
+    if kind == "ms":
+        return f"{v:.0f} ms"
+    if kind == "usd":
+        return f"${v:.3f}"
+    if kind == "min":
+        return f"{v / 60:.1f} min"
+    return str(v)
 
-    cols = [("Origin accuracy", "origin_accuracy", "pct"),
-            ("Evidence recall@5", "evidence_recall_at_5", "pct"),
-            ("Citation precision", "citation_precision", "pct"),
-            ("Abstention F1", "abstention_f1", "f"),
-            ("Latency p50", "latency_p50_s", "s"), ("Latency p95", "latency_p95_s", "s"),
-            ("Cost / question", "cost_per_question_usd", "usd")]
-    lines = ["| System | " + " | ".join(c[0] for c in cols) + " | Errors |",
-             "|---|" + "---|" * (len(cols) + 1)]
+
+def _table(scores: dict[str, dict[str, Any]], cols: list[tuple[str, Any, str]],
+           errors: bool = False) -> str:
+    lines = ["| System | " + " | ".join(c[0] for c in cols) + (" | Errors |" if errors else " |"),
+             "|---|" + "---|" * (len(cols) + errors)]
     for system, s in scores.items():
-        lines.append(f"| {system} | " + " | ".join(fmt(s[k], kind) for _, k, kind in cols)
-                     + f" | {s['errors']}/{s['questions']} |")
+        cells = [_fmt(key(s) if callable(key) else s.get(key), kind) for _, key, kind in cols]
+        lines.append(f"| {system} | " + " | ".join(cells)
+                     + (f" | {s['errors']}/{s['questions']} |" if errors else " |"))
     return "\n".join(lines)
+
+
+def results_table(scores: dict[str, dict[str, Any]]) -> str:
+    """Quality, efficiency and per-stage tables (Markdown); '–' means no data."""
+    quality = [("Origin accuracy", "origin_accuracy", "pct"),
+               ("Evidence recall@5", "evidence_recall_at_5", "pct"),
+               ("Citation precision", "citation_precision", "pct"),
+               ("Abstention accuracy", "abstention_accuracy", "pct"),
+               ("Abstention F1", "abstention_f1", "f"),
+               ("Claims removed / answer", "claims_removed_per_answer", "f")]
+    efficiency = [("Latency p50", "latency_p50_s", "s"), ("Latency p95", "latency_p95_s", "s"),
+                  ("Cost / question", "cost_per_question_usd", "usd"),
+                  ("GitHub calls / question", "github_requests_per_question", "f"),
+                  ("Cache hit rate", "github_cache_hit_rate", "pct"),
+                  ("No agent loop", "no_agent_loop_share", "pct"),
+                  ("Median time saved", "time_saved_median_s", "min")]
+    stages = [(st, (lambda s, st=st: (s.get("stage_p50_ms") or {}).get(st)), "ms")
+              for st in STAGES]
+    return "\n\n".join([
+        "**Quality**\n\n" + _table(scores, quality, errors=True),
+        "**Efficiency**\n\n" + _table(scores, efficiency),
+        "**Time per stage (median)**\n\n" + _table(scores, stages),
+    ])
+
+
+def results_markdown(scores: dict[str, dict[str, Any]], *, questions: list[Question],
+                     created_at: str, versions: dict[str, str], run_file: str) -> str:
+    cats: dict[str, int] = {}
+    for q in questions:
+        cats[q.category or "uncategorized"] = cats.get(q.category or "uncategorized", 0) + 1
+    timed = sum(q.manual_minutes > 0 for q in questions)
+    return "\n".join([
+        "# Benchmark results",
+        "",
+        f"Latest full run: {created_at} UTC, {len(questions)} hand-labeled questions "
+        f"({', '.join(f'{n} {c}' for c, n in sorted(cats.items()))}); "
+        f"{timed} with a recorded manual time.",
+        f"TraceLore {versions.get('tracelore')}, prompt {versions.get('prompt')}, "
+        f"model {versions.get('model')}, judge {versions.get('judge_model')}. "
+        f"Every prediction and judgment: `{run_file}`.",
+        "",
+        "Systems: **b0** git blame + one LLM call; **b1** Origin Finder + PR evidence + one LLM "
+        "call; **full** adds the gap-filling agent and the fact-checking verifier. "
+        "Metric definitions are in [README.md](README.md#metrics). '–' means no data.",
+        "",
+        results_table(scores),
+        "",
+    ])
 
 
 def run_benchmark(questions: list[Question], systems: list[str], *, repo_map: dict[str, str],
                   clone_dir: Path, llm: LLM, github: GitHubClient | None, judge: LLM | None,
-                  out_dir: Path, progress: Any = None) -> tuple[dict[str, Any], Path]:
+                  out_dir: Path, progress: Any = None, publish_dir: Path | None = None,
+                  ) -> tuple[dict[str, Any], Path]:
+    """Run, score, and save run-<time>.json/.md in out_dir. With publish_dir (only for a run
+    over every labeled question), also overwrite publish_dir/results.md and results.json."""
     preds: dict[str, list[Prediction]] = {s: [] for s in systems}
     for q in questions:
         try:
@@ -299,12 +410,27 @@ def run_benchmark(questions: list[Question], systems: list[str], *, repo_map: di
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"run-{stamp}.json"
+    versions = {"tracelore": __version__, "prompt": PROMPT_VERSION, "model": DEFAULT_MODEL,
+                "judge_model": JUDGE_MODEL if judge else "none"}
     path.write_text(json.dumps({
-        "created_at": stamp, "systems": systems, "scores": scores,
-        "versions": {"tracelore": __version__, "prompt": PROMPT_VERSION, "model": DEFAULT_MODEL,
-                     "judge_model": JUDGE_MODEL if judge else "none"},
+        "created_at": stamp, "systems": systems, "scores": scores, "versions": versions,
         "questions": [asdict(q) for q in questions],
         "predictions": {s: [asdict(p) for p in v] for s, v in preds.items()},
     }, indent=2), encoding="utf-8")
     (out_dir / f"run-{stamp}.md").write_text(results_table(scores) + "\n", encoding="utf-8")
+    if publish_dir is not None:
+        publish_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            run_file = path.resolve().relative_to(publish_dir.resolve()).as_posix()
+        except ValueError:
+            run_file = path.name
+        (publish_dir / "results.md").write_text(
+            results_markdown(scores, questions=questions, created_at=stamp, versions=versions,
+                             run_file=run_file), encoding="utf-8")
+        (publish_dir / "results.json").write_text(json.dumps({
+            "created_at": stamp, "run_file": run_file, "questions": len(questions),
+            "categories": {c: sum(q.category == c for q in questions)
+                           for c in sorted({q.category for q in questions})},
+            "systems": systems,
+            "versions": versions, "scores": scores}, indent=2), encoding="utf-8")
     return scores, path

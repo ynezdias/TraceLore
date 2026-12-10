@@ -46,3 +46,10 @@ def make_repo(tmp_path: Path) -> Callable[[], RepoBuilder]:
         return RepoBuilder(tmp_path / "repo")
 
     return _make
+
+
+@pytest.fixture(autouse=True)
+def _metrics_to_tmp(tmp_path, monkeypatch):
+    """Keep tests from appending to the developer's real .tracelore/metrics.jsonl."""
+    monkeypatch.setenv("TRACELORE_METRICS_FILE", str(tmp_path / "metrics.jsonl"))
+    monkeypatch.delenv("TRACELORE_METRICS", raising=False)

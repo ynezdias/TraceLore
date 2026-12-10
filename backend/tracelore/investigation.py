@@ -8,7 +8,8 @@ them to the browser over SSE.
 from __future__ import annotations
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -77,6 +78,9 @@ class Result:
     gaps: list[str] = field(default_factory=list)
     open_gaps: list[str] = field(default_factory=list)
     agent: dict[str, Any] = field(default_factory=dict)
+    # Measured while running, not derived afterwards: stage timings, GitHub traffic, the
+    # agent and claim counts. tracelore.metrics turns this into one metrics.jsonl line.
+    metrics: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         c = self.origin.commit
@@ -91,7 +95,7 @@ class Result:
             "steps": [asdict(s) for s in self.steps],
             "usage": self.usage.to_dict(), "duration_s": round(self.duration_s, 2),
             "versions": self.versions, "gaps": self.gaps, "open_gaps": self.open_gaps,
-            "agent": self.agent,
+            "agent": self.agent, "metrics": self.metrics,
         }
 
 
@@ -134,6 +138,18 @@ def investigate(
     started = time.monotonic()
     steps: list[Step] = []
     usage = Usage()
+    stage_ms: dict[str, float] = {}
+    gh_before = (github.lookups, github.requests, github.cache_hits) if github else (0, 0, 0)
+    claims_drafted = 0
+    claims_removed = {"citation_check": 0, "fact_check": 0}
+
+    @contextmanager
+    def stage(name: str) -> Iterator[None]:
+        t0 = time.monotonic()
+        try:
+            yield
+        finally:
+            stage_ms[name] = round(stage_ms.get(name, 0.0) + (time.monotonic() - t0) * 1000, 1)
 
     def emit(phase: str, summary: str, **detail: Any) -> None:
         step = Step(len(steps) + 1, phase, summary, detail, round(time.monotonic() - started, 2))
@@ -145,7 +161,8 @@ def investigate(
     emit("validate", f"Investigating {path}:{start}-{end} at {sha[:10]}")
 
     # -- phase 1: deterministic gathering ----------------------------------------------------
-    origin = find_origin(repo, path, start, end, rev=sha, classify=opts.use_classifier)
+    with stage("origin"):
+        origin = find_origin(repo, path, start, end, rev=sha, classify=opts.use_classifier)
     for s in origin.skipped:
         emit("phase1", f"Skipped {s.commit.sha[:10]} \"{s.commit.subject}\": {s.verdict.reason}",
              sha=s.commit.sha, kind="skipped")
@@ -156,12 +173,13 @@ def investigate(
     emit("phase1", f"Origin: {c.sha[:10]} \"{c.subject}\" ({c.author}, {c.date})",
          sha=c.sha, kind="origin")
 
-    try:
-        report = gather_evidence(repo, origin, github,
-                                 include_review_comments=opts.use_review_comments)
-    except GitHubError as exc:
-        report = gather_evidence(repo, origin, None)
-        report.notes.append(f"GitHub lookups failed ({exc}); only git evidence was used")
+    with stage("github"):           # evidence gathering: GitHub lookups plus git messages
+        try:
+            report = gather_evidence(repo, origin, github,
+                                     include_review_comments=opts.use_review_comments)
+        except GitHubError as exc:
+            report = gather_evidence(repo, origin, None)
+            report.notes.append(f"GitHub lookups failed ({exc}); only git evidence was used")
     evidence = report.evidence
     pr = report.pull_request
     emit("phase1", f"Found PR #{pr.number} ({pr.link_method})" if pr else "No pull request found",
@@ -192,6 +210,16 @@ def investigate(
 
     def done(answer: Answer, gaps: list[Gap], run: AgentRun | None) -> Result:
         emit("done", "Answer ready" if answer.mode == "full" else "Evidence ready (no model used)")
+        metrics = {
+            "stage_ms": stage_ms,
+            "github_lookups": (github.lookups - gh_before[0]) if github else 0,
+            "github_requests": (github.requests - gh_before[1]) if github else 0,
+            "cache_hits": (github.cache_hits - gh_before[2]) if github else 0,
+            "used_agent_loop": run is not None,
+            "agent_tool_calls": run.tool_calls if run else 0,
+            "claims_drafted": claims_drafted,
+            "claims_removed": dict(claims_removed),
+        }
         return Result(
             repo=str(repo), rev=sha, path=path, start=start, end=end, question=opts.question,
             answer=answer, evidence=evidence, origin=origin, steps=steps, usage=usage,
@@ -199,6 +227,7 @@ def investigate(
             gaps=[g.text for g in gaps], open_gaps=run.open_gaps if run else [],
             agent={"tool_calls": run.tool_calls, "turns": run.turns, "stop": run.stop,
                    "notes": run.notes} if run else {},
+            metrics=metrics,
         )
 
     if llm is None:
@@ -214,9 +243,10 @@ def investigate(
         emit("phase2", f"{len(gaps)} gap{'s' * (len(gaps) > 1)} to fill",
              gaps=[g.text for g in gaps])
         toolbox = ToolBox(repo, report.slug, github, evidence)
-        run = run_agent(llm=llm, model=opts.model, toolbox=toolbox, context=context, gaps=gaps,
-                        budget=opts.budget, effort=opts.agent_effort,
-                        emit=lambda phase, d: emit(phase, d.pop("summary"), **d))
+        with stage("agent"):
+            run = run_agent(llm=llm, model=opts.model, toolbox=toolbox, context=context,
+                            gaps=gaps, budget=opts.budget, effort=opts.agent_effort,
+                            emit=lambda phase, d: emit(phase, d.pop("summary"), **d))
         usage.add(run.usage)
         stop_text = {"done": "Gap-filling finished",
                      "tool_budget": f"Stopped at the {opts.budget.max_tool_calls}-call budget",
@@ -230,10 +260,12 @@ def investigate(
     # -- synthesis and verification ----------------------------------------------------------
     emit("synthesis", "Writing the answer")
     try:
-        draft, u = synthesize(llm, model=opts.model, question=opts.question, context=context,
-                              evidence=evidence, agent_notes=run.notes if run else "",
-                              open_gaps=run.open_gaps if run else [],
-                              effort=opts.synthesis_effort)
+        with stage("synthesize"):
+            draft, u = synthesize(llm, model=opts.model, question=opts.question,
+                                  context=context, evidence=evidence,
+                                  agent_notes=run.notes if run else "",
+                                  open_gaps=run.open_gaps if run else [],
+                                  effort=opts.synthesis_effort)
         usage.add(u)
     except LLMError as exc:
         emit("synthesis", f"Model unavailable: {exc}", status="error")
@@ -241,18 +273,22 @@ def investigate(
                                          f"The model could not be used ({exc}), so the evidence "
                                          f"is shown without an explanation."), gaps, run)
 
+    claims_drafted = len(draft.get("claims") or [])
     claims, removed = check_citations(draft, evidence)
+    claims_removed["citation_check"] = len(removed)
     summary_ok = True
     extra: list[str] = []
     if opts.use_verifier and claims:
         emit("verify", f"Checking {len(claims)} claim{'s' * (len(claims) > 1)} against "
                        f"their evidence")
         try:
-            claims, dropped, summary_ok, u = verify(
-                llm, model=opts.verifier_model, summary=draft.get("summary", ""), claims=claims,
-                evidence=evidence, effort=opts.verifier_effort)
+            with stage("verify"):
+                claims, dropped, summary_ok, u = verify(
+                    llm, model=opts.verifier_model, summary=draft.get("summary", ""),
+                    claims=claims, evidence=evidence, effort=opts.verifier_effort)
             usage.add(u)
             removed += dropped
+            claims_removed["fact_check"] = len(dropped)
             if dropped:
                 emit("verify", f"Removed {len(dropped)} unsupported claim"
                                f"{'s' * (len(dropped) > 1)}")

@@ -4,10 +4,14 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import time
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import typer
+import yaml
 from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
@@ -265,9 +269,25 @@ def ask(
     console.print(f"[dim]{result.duration_s:.1f}s, {u.calls} model calls, "
                   f"{u.input_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens}"
                   f" input / {u.output_tokens} output tokens, ~${u.cost_usd:.3f}[/dim]")
+    from tracelore.github.linking import repo_slug
+    from tracelore.metrics import log_metrics, metrics_record
+
+    slug = repo_slug(repo)
+    record = metrics_record(result, source="cli",
+                            repo=f"https://github.com/{slug}" if slug else str(repo))
+    logged = log_metrics(record)
+    if logged:
+        console.print(f"[dim]Metrics appended to {logged}[/dim]")
     if json_out:
-        json_out.write_text(json.dumps(result.to_dict(), indent=2), encoding="utf-8")
+        data = {**result.to_dict(), "metrics": record}
+        json_out.write_text(json.dumps(data, indent=2), encoding="utf-8")
         console.print(f"[dim]Saved {json_out}[/dim]")
+
+
+def _next_qid(questions: Path) -> str:
+    questions.mkdir(parents=True, exist_ok=True)
+    taken = {int(p.stem[1:]) for p in questions.glob("q[0-9]*.yaml") if p.stem[1:].isdigit()}
+    return f"q{(max(taken) + 1) if taken else 1:03d}"
 
 
 bench = typer.Typer(help="Benchmark: label questions and score systems against them.",
@@ -292,7 +312,9 @@ def bench_run(
     systems: str = typer.Option("b0,full", help="Comma-separated: b0,b1,full,no_classifier,"
                                                 "no_review_comments,no_verifier"),
     repo_map: list[str] = typer.Option([], "--repo-map", help="owner/name=PATH (repeatable)"),
-    out: Path = typer.Option(Path("../eval/results"), help="Where to write results"),
+    out: Path = typer.Option(Path("../eval/results"), help="Where to write timestamped runs"),
+    results_dir: Path = typer.Option(Path("../eval"), "--results-dir",
+                                     help="Where a full run writes results.md and results.json"),
     fixtures: Path = typer.Option(Path("../eval/fixtures"), help="Recorded GitHub/LLM responses"),
     replay: bool = typer.Option(False, "--replay", help="Use recorded responses only (no "
                                                          "network, no cost); fail on a miss"),
@@ -330,14 +352,21 @@ def bench_run(
         status = f"[red]{p.error}[/red]" if p.error else f"{p.origin_sha[:10]} {p.latency_s:.1f}s"
         console.print(f"  {q.id:<8} {p.system:<20} {status}")
 
+    # Only a run over every labeled question replaces the published results.
+    full_run = not ci_only and not limit
     scores, path = run_benchmark(qs, chosen, repo_map=_repo_map(repo_map), clone_dir=clone_dir,
                                  llm=llm, github=github, judge=None if no_judge else llm,
-                                 out_dir=out, progress=progress)
+                                 out_dir=out, progress=progress,
+                                 publish_dir=results_dir if full_run else None)
     from tracelore.evaluation.benchmark import results_table
 
     console.print(results_table(scores))
     console.print(f"[dim]Saved {path} (+ .md); recorded {llm.recorded} new model responses, "
                   f"replayed {llm.replayed}[/dim]")
+    if full_run:
+        console.print(f"[dim]Published {results_dir / 'results.md'} and results.json[/dim]")
+    else:
+        console.print("[dim]Partial run (--ci or --limit): results.md was not updated[/dim]")
     if ci_only and any(s["errors"] for s in scores.values()):
         console.print("[red]Some questions failed; see the errors above.[/red]")
         raise typer.Exit(1)
@@ -363,9 +392,7 @@ def bench_new(
     except InvestigationError as exc:
         console.print(f"[red]error:[/red] {exc}")
         raise typer.Exit(1) from exc
-    questions.mkdir(parents=True, exist_ok=True)
-    taken = {int(p.stem[1:]) for p in questions.glob("q[0-9]*.yaml") if p.stem[1:].isdigit()}
-    qid = f"q{(max(taken) + 1) if taken else 1:03d}"
+    qid = _next_qid(questions)
     slug = repo_slug(repo) or "OWNER/NAME"
     lines = f"[{start}, {end}]"
     body = f"""id: {qid}
@@ -387,6 +414,175 @@ ci: false                 # true to include it in the CI subset
     out.write_text(body, encoding="utf-8")
     console.print(f"Created {out}. Label it by hand: open the blame view on GitHub, follow the "
                   f"history, then fill in gold.")
+
+
+label = typer.Typer(help="Label benchmark questions by hand, timing how long it takes.",
+                    no_args_is_help=True)
+app.add_typer(label, name="label")
+
+CATEGORIES = ["documented", "cosmetic_crossing", "multi_change", "unanswerable"]
+_ARTIFACT = re.compile(r"^(?:commit:[0-9a-f]{7,40}|(?:pr|issue|review_comment|pr_comment):\d+)$")
+
+
+def _clock() -> float:
+    return time.monotonic()        # a function so tests can replace it
+
+
+def _ask_until(prompt: str, check, default: str | None = None) -> Any:
+    """Prompt until check(answer) returns a value instead of raising ValueError."""
+    while True:
+        answer = typer.prompt(prompt, default=default) if default is not None \
+            else typer.prompt(prompt)
+        try:
+            return check(answer.strip())
+        except ValueError as exc:
+            console.print(f"[red]{exc}[/red]")
+
+
+@label.command("new")
+def label_new(
+    repo: Path | None = typer.Option(None, file_okay=False, help="Local clone (asked if omitted)"),
+    rev: str | None = typer.Option(None, "--rev", help="Revision to label at"),
+    path: str | None = typer.Option(None, "--path", help="File, relative to the repo root"),
+    lines: str | None = typer.Option(None, "--lines", help="LINE or START-END"),
+    question: str | None = typer.Option(None, "--question", "-q"),
+    category: str | None = typer.Option(None, help=" | ".join(CATEGORIES)),
+    questions: Path = typer.Option(Path("../eval/benchmark/questions"), file_okay=False),
+    compare: bool = typer.Option(False, "--compare",
+                                 help="After saving, show what TraceLore finds (no model calls)"),
+) -> None:
+    """Label one question by hand: pick lines, answer them yourself while a timer runs, then
+    record the gold answer. TraceLore is not run until the label is saved."""
+    from tracelore.git_engine.git import run_git
+    from tracelore.github.linking import repo_slug
+    from tracelore.investigation import DEFAULT_QUESTION, InvestigationError, read_selection
+
+    # 1. What is being labeled.
+    def check_repo(value: str) -> Path:
+        r = Path(value).expanduser()
+        if not (r / ".git").exists():
+            raise ValueError(f"{r} is not a git clone")
+        return r
+
+    repo = check_repo(str(repo)) if repo else _ask_until("Local clone", check_repo, ".")
+    rev = rev or typer.prompt("Revision", default="HEAD")
+    path = path or typer.prompt("File (relative to the repo root)")
+    start, end = (_parse_range(lines) if lines
+                  else _ask_until("Lines (LINE or START-END)", _parse_range_value))
+    question = question or typer.prompt("Question", default=DEFAULT_QUESTION)
+    if category is None:
+        category = _ask_until(f"Category ({' | '.join(CATEGORIES)})", _check_category,
+                              "documented")
+    else:
+        category = _check_category(category)
+    try:
+        sha, code = read_selection(repo, rev, path, start, end)
+    except InvestigationError as exc:
+        console.print(f"[red]error:[/red] {exc}")
+        raise typer.Exit(1) from exc
+    slug = repo_slug(repo)
+
+    # 2. The timed part: answered by hand, without TraceLore.
+    console.print(Panel("\n".join(f"{start + i:>5}  {line}" for i, line in enumerate(code)),
+                        title=f"{path}:{start}-{end} at {sha[:12]}"))
+    if slug:
+        console.print(f"Blame on GitHub: https://github.com/{slug}/blame/{sha}/{path}"
+                      f"#L{start}-L{end}")
+    console.print("[bold]Answer it by hand now[/bold] (git blame, git log and the GitHub UI). "
+                  "Don't run TraceLore on these lines yet. The timer is running.")
+    t0 = _clock()
+    typer.prompt("Press Enter when you have the answer", default="", show_default=False)
+    minutes = max(0.1, round((_clock() - t0) / 60, 1))
+    console.print(f"[dim]Took {minutes} min[/dim]")
+
+    # 3. The gold answer.
+    def check_sha(value: str) -> str:
+        if not re.fullmatch(r"[0-9a-fA-F]{7,40}", value):
+            raise ValueError("enter a commit SHA (at least 7 hex characters)")
+        try:
+            return run_git(repo, ["rev-parse", "--verify", f"{value}^{{commit}}"]).strip()[:12]
+        except GitError as exc:
+            raise ValueError(f"no such commit in {repo}") from exc
+
+    def check_artifacts(value: str) -> list[str]:
+        items = [a.strip() for a in value.replace(" ", ",").split(",") if a.strip()]
+        if bad := [a for a in items if not _ARTIFACT.match(a)]:
+            raise ValueError(f"not an evidence ID: {', '.join(bad)} (use pr:12, issue:34, "
+                             f"review_comment:56, pr_comment:78 or commit:abc1234)")
+        return items
+
+    origin_sha = _ask_until("Origin commit SHA", check_sha)
+    artifacts = _ask_until("Supporting artifacts, comma-separated (empty if none)",
+                           check_artifacts, "")
+    answerable = typer.confirm("Is the reason documented anywhere (answerable)?",
+                               default=category != "unanswerable")
+    rationale = typer.prompt("Rationale in one line, your own words", default="",
+                             show_default=False)
+    ci = typer.confirm("Include in the CI subset?", default=False)
+
+    qid = _next_qid(questions)
+    data = {
+        "id": qid, "category": category,
+        "repo": f"https://github.com/{slug}" if slug else "",
+        "labeled_at_sha": sha[:12], "path": path, "lines": [start, end], "question": question,
+        "gold": {"origin_sha": origin_sha, "answerable": answerable,
+                 "supporting_artifacts": artifacts, "rationale": rationale},
+        "manual_minutes": minutes, "ci": ci,
+        "labeled_on": datetime.now(UTC).date().isoformat(),
+    }
+    out = questions / f"{qid}.yaml"
+    header = ("# Labeled by hand with `tracelore label new`. manual_minutes was timed while the\n"
+              "# answer was found without TraceLore.\n")
+    out.write_text(header + yaml.safe_dump(data, sort_keys=False, allow_unicode=True,
+                                           default_flow_style=None), encoding="utf-8")
+    console.print(f"[green]Saved {out}[/green]")
+    if not slug:
+        console.print("[yellow]The clone has no GitHub 'origin' remote, so repo is empty; "
+                      "fill it in by hand.[/yellow]")
+
+    # 4. Only now, optionally, what TraceLore finds.
+    if compare:
+        _compare_label(repo, path, start, end, sha, origin_sha, artifacts)
+
+
+def _parse_range_value(value: str) -> tuple[int, int]:
+    try:
+        return _parse_range(value)
+    except typer.BadParameter as exc:
+        raise ValueError(str(exc)) from exc
+
+
+def _check_category(value: str) -> str:
+    if value not in CATEGORIES:
+        raise ValueError(f"category must be one of: {', '.join(CATEGORIES)}")
+    return value
+
+
+def _compare_label(repo: Path, path: str, start: int, end: int, sha: str, gold_origin: str,
+                   artifacts: list[str]) -> None:
+    from tracelore.evaluation.benchmark import _id_match
+    from tracelore.investigation import investigate
+
+    console.print("\n[bold]TraceLore's evidence, for comparison[/bold] (no model calls)")
+    try:
+        result = investigate(repo, path, start, end, rev=sha, llm=None,
+                             github=GitHubClient.from_env())
+    except (GitError, GitHubError) as exc:
+        console.print(f"[red]error:[/red] {exc}")
+        return
+    origin = result.origin.commit.sha
+    same = origin.startswith(gold_origin)
+    console.print(f"Origin: {origin[:12]} "
+                  + ("[green](matches your label)[/green]" if same
+                     else f"[yellow](you labeled {gold_origin})[/yellow]"))
+    top = [e.id for e in result.evidence[:5]]
+    for e in result.evidence[:5]:
+        hit = any(_id_match(g, e.id) for g in artifacts)
+        console.print(f"  {'[green]match[/green]' if hit else '     '} {e.id}  {e.title[:70]}")
+    missed = [g for g in artifacts if not any(_id_match(g, t) for t in top)]
+    if missed:
+        console.print(f"[yellow]Not in TraceLore's top 5: {', '.join(missed)}[/yellow]")
+
 
 
 @app.command()

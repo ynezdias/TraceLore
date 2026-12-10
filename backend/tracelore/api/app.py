@@ -58,6 +58,7 @@ from tracelore.investigation import (
     read_selection,
 )
 from tracelore.llm import default_llm
+from tracelore.metrics import log_metrics, metrics_record
 
 app = FastAPI(title="TraceLore", version=__version__)
 app.add_middleware(
@@ -223,6 +224,7 @@ def _investigation_job(inv_id: str) -> None:
         inv.status = "running"
         s.commit()
         args = (Path(repo.clone_path), inv.path, inv.start_line, inv.end_line)
+        repo_url = repo.url
         rev, question = inv.sha, inv.question
 
     def on_step(step: Step) -> None:
@@ -240,6 +242,9 @@ def _investigation_job(inv_id: str) -> None:
                              llm=app.state.llm_factory(), github=app.state.github_factory(),
                              on_step=on_step)
         data = result.to_dict()
+        # The same record goes on the investigation and into .tracelore/metrics.jsonl.
+        data["metrics"] = metrics_record(result, source="api", repo=repo_url)
+        log_metrics(data["metrics"])
         with sessions()() as s:
             inv = s.get(Investigation, inv_id)
             inv.status, inv.answer_json, inv.result_json = "done", data["answer"], data
@@ -268,7 +273,8 @@ def get_investigation(inv_id: str) -> dict[str, Any]:
             "end_line": inv.end_line, "question": inv.question,
             "answer": inv.answer_json, "evidence": result.get("evidence", []),
             "origin": result.get("origin"), "usage": result.get("usage"),
-            "duration_s": result.get("duration_s"), "versions": inv.versions,
+            "duration_s": result.get("duration_s"), "metrics": result.get("metrics"),
+            "versions": inv.versions,
             "steps": [st.to_dict() for st in steps]}
 
 
