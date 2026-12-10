@@ -34,6 +34,39 @@ Every `tracelore ask` and every web investigation also appends one line to
 `.tracelore/metrics.jsonl` (gitignored; `schema_version` 1) with stage timings, tokens, cost,
 GitHub traffic, agent use, claim counts and confidence.
 
+## Synthetic origin benchmark (no model)
+
+```bash
+cd backend
+tracelore eval-synthetic        # writes eval/synthetic/results.md and results.json
+```
+
+Each case scripts a small git history where the gold commit is known by construction, then
+hides it the way real histories do: trailing whitespace, quote style, formatter line splits and
+joins, comments, 2-to-4-space re-indents (Python and JavaScript), prettier semicolons, a bot
+commit, a commit listed in `.git-blame-ignore-revs`, renames, moves within and across files, a
+re-indent into a new block, and stacks of these. **Controls** make a real logic change (a
+constant, an operator, a tuple-making trailing comma, string or comment wording), sometimes under
+a "Reformat with black" message or mixed into a formatting commit; their gold is that change,
+so skipping it is an error. Commit dates are fixed, so SHAs and results repeat exactly.
+
+Systems: plain `git blame`; the strong baseline `git blame -w -M -C -C`; the same with
+`--ignore-revs-file`; and the Origin Finder. The table lists every miss, TraceLore's included.
+This checks the Origin Finder only; it says nothing about the written answers.
+
+## Live runs (no gold labels)
+
+```bash
+cd backend
+tracelore bench live ../eval/live/flask_lines.txt --repo ~/flask --rev 49943b5a94 --max-rpm 10
+```
+
+Runs the full pipeline with the configured model on real lines and writes
+`eval/live/live-<timestamp>.json` and `.md`: cited answers, abstentions, model failures
+(evidence-only answers and errors, counted, never dropped), fallbacks and which model answered,
+latency p50/p95, median time per stage, tokens (thinking separately) and cost. It does not score
+correctness; that is what the labeled benchmark is for.
+
 ## Labeling questions
 
 ```bash

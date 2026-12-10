@@ -1,0 +1,17 @@
+# Live reliability run: 15 lines of pallets/flask, investigated at 49943b5a94.
+# One target per line: path:start[-end]. Not gold-labeled; see tracelore/evaluation/live.py.
+src/flask/sansio/app.py:639
+src/flask/app.py:1092
+src/flask/helpers.py:543
+src/flask/ctx.py:498
+src/flask/config.py:126
+src/flask/sessions.py:362
+src/flask/json/provider.py:150
+src/flask/cli.py:698
+src/flask/wrappers.py:55
+src/flask/views.py:56
+src/flask/sansio/scaffold.py:709
+src/flask/templating.py:123
+src/flask/testing.py:136
+src/flask/debughelpers.py:23
+src/flask/app.py:880

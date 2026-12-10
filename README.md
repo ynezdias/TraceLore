@@ -105,7 +105,7 @@ Or everything (Postgres, API, web) with Docker: `docker compose up --build`.
 | Agent loop | LangGraph state graph with tool, time and token budgets |
 | API | FastAPI, Server-Sent Events, SQLAlchemy (SQLite locally, Postgres in Docker) |
 | Web | Next.js 16, React 19, TypeScript, Tailwind, Shiki |
-| Quality | pytest (106 tests, no network), ruff, ESLint, GitHub Actions |
+| Quality | pytest (110 tests, no network), ruff, ESLint, GitHub Actions |
 
 ## Repository layout
 
@@ -126,6 +126,8 @@ backend/
 frontend/         # Next.js web app
 eval/
   benchmark/      # labeled questions and gold answers
+  synthetic/      # synthetic origin benchmark results (tracelore eval-synthetic)
+  live/           # live reliability runs (tracelore bench live)
   fixtures/       # recorded GitHub and model responses for repeatable eval runs
 docs/             # project plan and roadmap
 ```
@@ -143,6 +145,17 @@ answered without the agent loop, and time saved against the manual answer.
 **Results: [eval/results.md](eval/results.md)**, written by the latest full `tracelore bench run`.
 None yet: the benchmark is still being labeled. How to label and run it:
 [eval/README.md](eval/README.md).
+
+**Origin Finder on synthetic histories: [eval/synthetic/results.md](eval/synthetic/results.md)**
+(`tracelore eval-synthetic`, no model, no network). Scripted repositories where the right
+commit is known by construction: formatter runs, quote and comment changes, renames, moves
+across files, `.git-blame-ignore-revs`, bot commits, block changes, and 11 controls with a
+real logic change that must not be skipped. Scored against plain `git blame` and
+`git blame -w -M -C -C` (with and without the ignore-revs file); the misses are listed too.
+
+**Live runs: `eval/live/`** (`tracelore bench live LINES --repo PATH --max-rpm N`): real lines,
+the configured model, no gold labels. They report cited-answer rate, model failures, fallbacks,
+latency per stage and tokens (thinking included), not correctness.
 
 ## License
 

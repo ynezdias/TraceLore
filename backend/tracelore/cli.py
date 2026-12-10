@@ -200,6 +200,40 @@ def eval_origin(
         raise typer.Exit(2)
 
 
+@app.command(name="eval-synthetic")
+def eval_synthetic(
+    out: Path = typer.Option(Path("../eval/synthetic"), help="Where to write results.md/.json"),
+    only: str = typer.Option("", help="Comma-separated case IDs (default: all)"),
+) -> None:
+    """Synthetic origin benchmark: scripted histories with known origins, plus logic-change
+    controls, scored for plain git blame, git blame -w -M -C -C and TraceLore. No LLM."""
+    from tracelore.evaluation.synthetic import (
+        CASES,
+        results_markdown,
+        run_all,
+        summarize,
+        to_json,
+    )
+
+    wanted = {c.strip() for c in only.split(",") if c.strip()}
+    cases = [c for c in CASES if not wanted or c.id in wanted]
+    if unknown := wanted - {c.id for c in cases}:
+        raise typer.BadParameter(f"unknown cases: {', '.join(sorted(unknown))}")
+    console.print(f"Building {len(cases)} scripted histories...")
+    results = run_all(cases)
+    summary = summarize(results)
+    md = results_markdown(results, summary)
+    if not wanted:   # only a full run replaces the published table
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "results.md").write_text(md, encoding="utf-8")
+        (out / "results.json").write_text(json.dumps(to_json(results, summary), indent=2),
+                                          encoding="utf-8")
+    console.print(md, markup=False)
+    if summary["errors"]:
+        console.print(f"[red]Errors in: {', '.join(summary['errors'])}[/red]")
+        raise typer.Exit(1)
+
+
 def _split_target(target: str) -> tuple[str, int, int]:
     path, sep, range_s = target.rpartition(":")
     if not sep or not path:
@@ -436,6 +470,72 @@ def bench_run(
     if ci_only and any(s["errors"] for s in scores.values()):
         console.print("[red]Some questions failed; see the errors above.[/red]")
         raise typer.Exit(1)
+
+
+@bench.command("live")
+def bench_live(
+    lines: Path = typer.Argument(..., exists=True, dir_okay=False,
+                                 help="File of path:start[-end] targets, one per line"),
+    repo: Path = typer.Option(Path("."), "--repo", help="Local clone"),
+    rev: str = typer.Option("HEAD", "--rev", help="Revision to investigate at (pin it)"),
+    out: Path = typer.Option(Path("../eval/live"), help="Where to write the run JSON and table"),
+    max_rpm: float = typer.Option(0, "--max-rpm", help="At most this many live model calls "
+                                                      "per minute (free tiers); 0 = no limit"),
+) -> None:
+    """Live reliability run on real lines (no gold labels): cited-answer rate, failures,
+    fallbacks, latency, tokens. Nothing is scored for correctness."""
+    from tracelore.evaluation.live import live_markdown, load_targets, run_live, summarize
+    from tracelore.git_engine.git import run_git
+    from tracelore.github.linking import repo_slug
+    from tracelore.llm import RateLimitedLLM, make_llm, model_config
+    from tracelore.metrics import log_metrics
+
+    models = model_config()
+    if models.provider in ("fake", "none"):
+        console.print("[red]error:[/red] a live run needs GEMINI_API_KEY or ANTHROPIC_API_KEY.")
+        raise typer.Exit(1)
+    if models.warning:
+        console.print(f"[yellow]Warning:[/yellow] {models.warning}")
+    llm = make_llm(models)
+    if max_rpm > 0:
+        llm = RateLimitedLLM(llm, max_rpm)
+    repo = repo.expanduser()
+    rev_sha = run_git(repo, ["rev-parse", "--verify", f"{rev}^{{commit}}"]).strip()
+    slug = repo_slug(repo)
+    url = f"https://github.com/{slug}" if slug else str(repo)
+    targets = load_targets(lines)
+    console.print(f"Live run: {len(targets)} lines of {url} at {rev_sha[:10]}; answers "
+                  f"{models.model}, verifier {models.verifier_model}, fallbacks "
+                  f"{', '.join(models.fallbacks) or 'none'}")
+
+    def show(rec) -> None:
+        log_metrics(rec)
+        where = f"{rec.get('path')}:{rec['lines'][0]}"
+        if rec["mode"] == "error":
+            status = f"[red]{rec['error']}[/red]"
+        else:
+            status = ("cited" if rec["cited"] else rec["mode"]) + f" {rec['total_ms'] / 1000:.1f}s"
+            if rec.get("fallbacks"):
+                status += " [yellow]fallback: " + ", ".join(
+                    f"{f['role']} {f['requested']}->{f['used']}" for f in rec["fallbacks"]) \
+                    + "[/yellow]"
+        console.print(f"  {where:<40} {status}")
+
+    records = run_live(repo, rev_sha, targets, llm=llm, github=GitHubClient.from_env(),
+                       repo_url=url, on_record=show)
+    summary = summarize(records)
+    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+    out.mkdir(parents=True, exist_ok=True)
+    versions = models.as_versions()
+    (out / f"live-{stamp}.json").write_text(json.dumps(
+        {"created_at": stamp, "repo": url, "rev": rev_sha, "max_rpm": max_rpm,
+         "versions": versions, "summary": summary, "records": records}, indent=2),
+        encoding="utf-8")
+    md = live_markdown(summary, records, versions=versions, repo=url, rev=rev_sha,
+                       created_at=stamp, max_rpm=max_rpm)
+    (out / f"live-{stamp}.md").write_text(md, encoding="utf-8")
+    console.print(md, markup=False)
+    console.print(f"[dim]Saved {out / f'live-{stamp}.json'}[/dim]")
 
 
 @bench.command("new")
