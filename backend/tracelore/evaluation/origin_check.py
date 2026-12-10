@@ -26,6 +26,16 @@ class CaseResult:
     tracelore_sha: str
     skipped: int
     error: str = ""
+    strong_sha: str = ""        # git blame -w -M -C -C (whole file)
+    strong_irf_sha: str = ""    # the same plus the repo's .git-blame-ignore-revs, if any
+
+    @property
+    def strong_ok(self) -> bool:
+        return _same(self.strong_sha, self.expected)
+
+    @property
+    def strong_irf_ok(self) -> bool:
+        return _same(self.strong_irf_sha, self.expected)
 
     @property
     def baseline_ok(self) -> bool:
@@ -44,6 +54,25 @@ def plain_blame_sha(repo: str, rev: str, path: str, start: int, end: int) -> str
     """Baseline B0: `git blame` with no flags, the commit owning most of the lines."""
     out = run_git(repo, ["blame", "--line-porcelain", "-L", f"{start},{end}", rev, "--", path])
     return Counter(b.sha for b in parse_line_porcelain(out)).most_common(1)[0][0]
+
+
+def strong_blame_sha(repo: str, rev: str, path: str, start: int, end: int,
+                     ignore_revs_file: bool = False) -> str:
+    """`git blame -w -M -C -C` over the whole file at `rev` (one-line `-L` ranges hide moves from
+    git's copy detection), then the commit owning most of lines start..end. With
+    ignore_revs_file, also pass the repo's .git-blame-ignore-revs as it was at `rev`."""
+    args = ["blame", "-w", "-M", "-C", "-C", "--line-porcelain"]
+    if ignore_revs_file:
+        try:
+            content = run_git(repo, ["show", f"{rev}:.git-blame-ignore-revs"])
+        except GitError:
+            content = ""
+        revs = [ln.split("#", 1)[0].strip() for ln in content.splitlines()]
+        for r in filter(None, revs):
+            args += ["--ignore-rev", r]
+    out = run_git(repo, [*args, rev, "--", path])
+    owners = [b.sha for b in parse_line_porcelain(out) if start <= b.final_line <= end]
+    return Counter(owners).most_common(1)[0][0]
 
 
 def load_cases(csv_path: Path) -> list[dict[str, str]]:
@@ -65,8 +94,11 @@ def run_cases(rows: list[dict[str, str]]) -> list[CaseResult]:
         try:
             base = plain_blame_sha(repo, rev, path, start, end)
             origin = find_origin(repo, path, start, end, rev=rev, include_history=False)
-            results.append(CaseResult(case_id, row["expected_sha"], base, origin.commit.sha,
-                                      len(origin.skipped)))
+            results.append(CaseResult(
+                case_id, row["expected_sha"], base, origin.commit.sha, len(origin.skipped),
+                strong_sha=strong_blame_sha(repo, rev, path, start, end),
+                strong_irf_sha=strong_blame_sha(repo, rev, path, start, end,
+                                                ignore_revs_file=True)))
         except (GitError, ValueError) as exc:
             results.append(CaseResult(case_id, row["expected_sha"], "", "", 0, str(exc)))
     return results

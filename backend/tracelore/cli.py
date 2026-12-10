@@ -178,24 +178,30 @@ def eval_origin(
         console.print("[yellow]No cases found in the CSV.[/yellow]")
         raise typer.Exit(1)
 
-    table = Table(title="Origin accuracy: plain git blame (B0) vs. TraceLore", title_justify="left")
-    for col in ("Case", "Expected", "git blame", "TraceLore", "Skipped"):
+    table = Table(title="Origin accuracy: git blame baselines vs. TraceLore", title_justify="left")
+    for col in ("Case", "Expected", "git blame", "-w -M -C -C", "+ ignore-revs", "TraceLore",
+                "Skipped"):
         table.add_column(col, overflow="fold")
     mark = {True: "[green]✓[/green]", False: "[red]✗[/red]"}
     for r in results:
         if r.error:
-            table.add_row(r.case_id, r.expected[:10], "[red]error[/red]", r.error, "")
+            table.add_row(r.case_id, r.expected[:10], "[red]error[/red]", "", "", r.error, "")
             continue
         table.add_row(r.case_id, r.expected[:10],
                       f"{mark[r.baseline_ok]} {r.baseline_sha[:10]}",
+                      f"{mark[r.strong_ok]} {r.strong_sha[:10]}",
+                      f"{mark[r.strong_irf_ok]} {r.strong_irf_sha[:10]}",
                       f"{mark[r.tracelore_ok]} {r.tracelore_sha[:10]}", str(r.skipped))
     console.print(table)
 
     n = len(results)
-    base = sum(r.baseline_ok for r in results)
-    ours = sum(r.tracelore_ok for r in results)
-    console.print(f"git blame: [bold]{base}/{n}[/bold] ({base / n:.0%})    "
-                  f"TraceLore: [bold]{ours}/{n}[/bold] ({ours / n:.0%})")
+    counts = {"git blame": sum(r.baseline_ok for r in results),
+              "-w -M -C -C": sum(r.strong_ok for r in results),
+              "+ ignore-revs": sum(r.strong_irf_ok for r in results),
+              "TraceLore": sum(r.tracelore_ok for r in results)}
+    console.print("    ".join(f"{k}: [bold]{v}/{n}[/bold] ({v * 100 // n}%)"
+                               for k, v in counts.items()))
+    ours = counts["TraceLore"]
     if ours < n:
         raise typer.Exit(2)
 
