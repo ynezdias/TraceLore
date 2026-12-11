@@ -110,7 +110,7 @@ Or everything (Postgres, API, web) with Docker: `docker compose up --build`.
 | Agent loop | LangGraph state graph with tool, time and token budgets |
 | API | FastAPI, Server-Sent Events, SQLAlchemy (SQLite locally, Postgres in Docker) |
 | Web | Next.js 16, React 19, TypeScript, Tailwind, Shiki |
-| Quality | pytest (130 tests, no network), ruff, ESLint, GitHub Actions |
+| Quality | pytest (144 tests, no network), ruff, ESLint, GitHub Actions |
 
 ## Repository layout
 
