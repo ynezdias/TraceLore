@@ -61,10 +61,10 @@ def test_minimal_thinking_maps_to_gemini_and_thinking_tokens_are_counted():
 def test_gemini_request_stops_at_its_deadline():
     llm, fake = gemini(httpx.ReadTimeout("slow"), reply(types.Part(text="never")))
     with pytest.raises(LLMTimeout):
-        llm.create(model="gemini-3.8-flash", max_tokens=10, timeout_s=5,
+        llm.create(model="gemini-3.8-flash", max_tokens=10, timeout_s=12,
                    messages=[{"role": "user", "content": "hi"}])
     assert len(fake.calls) == 1                                  # a timeout is not retried
-    assert fake.calls[0]["config"].http_options.timeout <= 5000   # the HTTP request was capped
+    assert fake.calls[0]["config"].http_options.timeout <= 12000  # the HTTP request was capped
 
     # Google enforces the timeout server-side and answers 504 DEADLINE_EXCEEDED: not retried.
     deadline = errors.ServerError(504, {"error": {"code": 504, "status": "DEADLINE_EXCEEDED",
@@ -76,10 +76,10 @@ def test_gemini_request_stops_at_its_deadline():
     assert len(fake.calls) == 1
 
     sleeps: list[float] = []
-    retry_in_7s = {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "7s"}
-    llm, fake = gemini(api_error(429, "RESOURCE_EXHAUSTED", [retry_in_7s]), sleeps=sleeps)
+    retry_in_15s = {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "15s"}
+    llm, fake = gemini(api_error(429, "RESOURCE_EXHAUSTED", [retry_in_15s]), sleeps=sleeps)
     with pytest.raises(LLMTimeout, match="would pass"):
-        llm.create(model="gemini-3.8-flash", max_tokens=10, timeout_s=5,
+        llm.create(model="gemini-3.8-flash", max_tokens=10, timeout_s=12,
                    messages=[{"role": "user", "content": "hi"}])
     assert sleeps == []                                  # didn't wait past the deadline
 

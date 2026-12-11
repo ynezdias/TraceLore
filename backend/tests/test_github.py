@@ -159,6 +159,30 @@ def test_history_split_into_later_and_earlier_commits(make_repo):
     assert {e.relation for e in report.evidence[1:]} == {"earlier_version"}
 
 
+@pytest.mark.parametrize("before, after, line", [
+    # into an existing block
+    ("def f(x):\n    if x:\n        a()\n    b(x, retries=3)\n",
+     "def f(x):\n    if x:\n        a()\n        b(x, retries=3)\n", 4),
+    # out of an existing block
+    ("def f(x):\n    if x:\n        a()\n        b(x, retries=3)\n",
+     "def f(x):\n    if x:\n        a()\n    b(x, retries=3)\n", 4),
+])
+def test_reindent_origin_keeps_where_the_text_was_written(make_repo, before, after, line):
+    # v3 answers with the re-indent commit; the commit that wrote the text must still be cited.
+    from tracelore.agent.synthesis import build_timeline
+
+    r = make_repo()
+    written = r.commit({"app.py": before}, "Add b with retries")
+    moved = r.commit({"app.py": after}, "Reformat")
+    origin = find_origin(r.root, "app.py", line, line)
+    assert origin.commit.sha == moved
+    report = gather_evidence(r.root, origin, client=None)
+    rel = {e.id: e.relation for e in report.evidence}
+    assert rel[f"commit:{written[:12]}"] == "earlier_version"
+    kinds = {t.source_ids[0]: t.kind for t in build_timeline(origin, report.evidence)}
+    assert kinds[f"commit:{written[:12]}"] == "earlier"
+
+
 def test_closes_claim_downgraded_when_issue_did_not_close_then(make_repo, tmp_path):
     r = make_repo()
     r._git("remote", "add", "origin", "https://github.com/a/b.git")

@@ -206,3 +206,13 @@ def test_retries_never_stretch_a_call_past_one_request_timeout(monkeypatch):
         llm.create(model="gemini-3.5-flash-lite", max_tokens=10,
                    messages=[{"role": "user", "content": "hi"}])
     assert sleeps == [] and len(fake.calls) == 1
+
+
+def test_gemini_call_with_under_ten_seconds_left_stops_without_a_request():
+    """Live run: the agent passed its last 4 s as the deadline and Google answered 400
+    INVALID_ARGUMENT ("Minimum allowed deadline is 10s"). That is a time-budget stop now."""
+    llm, fake = gemini()
+    with pytest.raises(LLMTimeout, match="10s minimum deadline"):
+        llm.create(model="gemini-3.6-flash", max_tokens=10, timeout_s=4.0,
+                   messages=[{"role": "user", "content": "hi"}])
+    assert fake.calls == []

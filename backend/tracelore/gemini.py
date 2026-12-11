@@ -50,6 +50,7 @@ EFFORT_TO_LEVEL = {"minimal": "MINIMAL", "low": "LOW", "medium": "MEDIUM", "high
 REFUSALS = {"SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION", "IMAGE_SAFETY",
             "MODEL_ARMOR"}
 RETRY_CODES = {429, 500, 502}   # 503 goes to the fallback chain
+MIN_DEADLINE_S = 10.0   # the API refuses server deadlines under 10 s
 # The SDK sends the request timeout to Google as a server deadline, so a slow request usually
 # ends as 504 DEADLINE_EXCEEDED rather than a client timeout. Retrying it would repeat the wait.
 
@@ -109,8 +110,11 @@ class GeminiLLM:
 
         for attempt in range(self.max_retries + 1):
             timeout = min(per_attempt, remaining())
-            if timeout < 1:
-                raise LLMTimeout(f"Gemini request stopped at {limit}")
+            if timeout < MIN_DEADLINE_S:
+                # Google rejects a shorter deadline with 400 INVALID_ARGUMENT: stop instead.
+                raise LLMTimeout(f"Gemini request stopped at {limit} "
+                                 f"({timeout:.0f}s left, under the API's {MIN_DEADLINE_S:.0f}s "
+                                 f"minimum deadline)")
             config.http_options = self._types.HttpOptions(timeout=int(timeout * 1000))
             try:
                 return self.client.models.generate_content(model=model, contents=contents,
