@@ -1,0 +1,1617 @@
+{
+  "created_at": "20261211-212641",
+  "repo": "https://github.com/pallets/flask",
+  "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+  "max_rpm": 10.0,
+  "use_agent": false,
+  "lines_file": "..\\eval\\live\\flask_lines.txt",
+  "versions": {
+    "provider": "gemini",
+    "model": "gemini-3.6-flash",
+    "verifier_model": "gemini-3.5-flash-lite",
+    "judge_model": "gemini-3.6-flash",
+    "free_tier": true,
+    "thinking": {
+      "agent": "low",
+      "synthesis": "low",
+      "verifier": "minimal",
+      "judge": "medium"
+    },
+    "fallbacks": [
+      "gemini-3.6-flash",
+      "gemini-3.5-flash-lite"
+    ]
+  },
+  "summary": {
+    "lines": 15,
+    "cited_answers": 3,
+    "abstained": 0,
+    "evidence_only": 12,
+    "errors": 0,
+    "cited_rate": 0.2,
+    "model_failure_rate": 0.8,
+    "fallback_rate": 0.0,
+    "fallbacks": [],
+    "answered_by": {
+      "gemini-3.6-flash": 3
+    },
+    "under_45s": 3,
+    "under_60s": 3,
+    "latency_p50_s": 6.0019,
+    "latency_p95_s": 18.265,
+    "stage_p50_ms": {
+      "origin": 703.5,
+      "github": 810.1,
+      "agent": null,
+      "synthesize": 4671.0,
+      "verify": 770.9
+    },
+    "agent_stops": {
+      "no agent": 15
+    },
+    "tokens": {
+      "input": 8264,
+      "output": 1235,
+      "thinking": 0,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "model_calls": 6,
+    "cost_usd_total": 0.008893,
+    "cost_per_line_usd": 0.0005928666666666667,
+    "github_requests": 53,
+    "agent_runs": 0,
+    "agent_tool_calls": 0,
+    "claims_final": 6,
+    "claims_removed": 0,
+    "full_answers": 3
+  },
+  "records": [
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-11T21:25:00+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/sansio/app.py",
+      "lines": [
+        639,
+        639
+      ],
+      "question": "Why does this code exist?",
+      "mode": "full",
+      "abstained": false,
+      "origin_sha": "3b31df81aeccb889810b4b49ce6e608e67ebeeea",
+      "total_ms": 20398.9,
+      "stage_ms": {
+        "origin": 1603.8,
+        "github": 959.9,
+        "synthesize": 17013.3,
+        "verify": 758.9
+      },
+      "github_lookups": 3,
+      "github_requests": 3,
+      "cache_hits": 2,
+      "used_agent_loop": false,
+      "gap_kinds": [],
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "gemini-3.6-flash",
+      "fallbacks": [],
+      "claims_drafted": 2,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 2,
+      "evidence_items": 9,
+      "model_calls": 2,
+      "tokens": {
+        "input": 2751,
+        "output": 374,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.002945,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "medium",
+        "evidence_completeness": "low",
+        "historical_consistency": "medium"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Origin undocumented (2011); current placement explained by PR #5917",
+      "summary": "This code checks if automatic OPTIONS request handling has been explicitly set or inherited. It was originally added so view functions could opt out of or force-enable Flask's default OPTIONS handling.",
+      "cited": true,
+      "limitations": [
+        "No pull request or issue discussion was linked for the original 2011 change (commit 3b31df81aecc).",
+        "No pull request found for the origin commit, so its own rationale is only in its commit message; the block-change PR explains why the line sits in its current block"
+      ],
+      "error": "",
+      "use_agent": false,
+      "claims": [
+        {
+          "text": "The check was introduced so that view functions could disable or force-enable Flask's automatic OPTIONS handling.",
+          "source_ids": [
+            "commit:3b31df81aecc"
+          ],
+          "support": "direct"
+        },
+        {
+          "text": "The implementation block was later adjusted to fix how the provide_automatic_options override was evaluated when registering routes.",
+          "source_ids": [
+            "commit:e82db2ca3a22",
+            "pr:5917"
+          ],
+          "support": "direct"
+        }
+      ],
+      "removed_claims": [],
+      "cited_evidence": [
+        {
+          "id": "commit:3b31df81aecc",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "introduced_by",
+          "title": "View functions can opt out of the default OPTIONS implementation",
+          "excerpt": "View functions can opt out of the default OPTIONS implementation\n\n+\n+        # starting with Flask 0.8 the view_func object can disable and\n+        # force-enable the automatic options handling.\n+        provide_automatic_options = getattr(view_func,\n+            'provide_automatic_options', None)\n+\n+        if provide_automatic_options is None:\n+            if 'OPTIONS' not in methods:\n+                methods = tuple(methods) + ('OPTIONS',)\n+                provide_automatic_options = True\n+            else:\n+                provide_automatic_options = False",
+          "url": "https://github.com/pallets/flask/commit/3b31df81aeccb889810b4b49ce6e608e67ebeeea",
+          "author": "Armin Ronacher",
+          "date": "2011-07-14",
+          "provenance": "git"
+        },
+        {
+          "id": "commit:e82db2ca3a22",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "restructured_by",
+          "title": "fix provide_automatic_options override",
+          "excerpt": "fix provide_automatic_options override",
+          "url": "https://github.com/pallets/flask/commit/e82db2ca3a22c9614c1987392c9cfaa8c6ce99ad",
+          "author": "David Lord",
+          "date": "2026-02-12",
+          "provenance": "git"
+        },
+        {
+          "id": "pr:5917",
+          "kind": "pull_request",
+          "tier": 2,
+          "relation": "restructured_in",
+          "title": "fix provide_automatic_options override",
+          "excerpt": "`OPTIONS` is added correctly whenever `provide_automatic_options` is set. Previously, it was only added if the argument was not passed and was not set as an attribute; it could only be disabled, not enabled.\r\n\r\nAlso cleans up the tests about options. Fixes some other tests that were inadvertently adding duplicate routes.\r\n\r\nfixes #5916",
+          "url": "https://github.com/pallets/flask/pull/5917",
+          "author": "davidism",
+          "date": "2026-02-12",
+          "provenance": "github"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-11T21:25:05+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/app.py",
+      "lines": [
+        1092,
+        1092
+      ],
+      "question": "Why does this code exist?",
+      "mode": "evidence_only",
+      "abstained": true,
+      "origin_sha": "6a64969009bf1898bd302e6a9633f71942523f7f",
+      "total_ms": 5352.7,
+      "stage_ms": {
+        "origin": 1326.3,
+        "github": 1195.2,
+        "synthesize": 2761.0
+      },
+      "github_lookups": 5,
+      "github_requests": 5,
+      "cache_hits": 5,
+      "used_agent_loop": false,
+      "gap_kinds": [],
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "",
+      "fallbacks": [],
+      "claims_drafted": 0,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 1,
+      "evidence_items": 7,
+      "model_calls": 0,
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.0,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "high",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Evidence only",
+      "summary": "These lines were introduced in commit 6a64969009 (\"pass context through dispatch methods\", David Lord, 2025-09-19). No model was used, so the evidence below has not been interpreted; read it directly.",
+      "cited": false,
+      "limitations": [
+        "The model could not be used (Gemini daily quota used up; it resets at midnight Pacific time (rerun the benchmark with --resume then)), so the evidence is shown without an explanation."
+      ],
+      "error": "",
+      "use_agent": false,
+      "claims": [
+        {
+          "text": "The lines were introduced in \"pass context through dispatch methods\".",
+          "source_ids": [
+            "commit:6a64969009bf"
+          ],
+          "support": "direct"
+        }
+      ],
+      "removed_claims": [],
+      "cited_evidence": [
+        {
+          "id": "commit:6a64969009bf",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "introduced_by",
+          "title": "pass context through dispatch methods",
+          "excerpt": "pass context through dispatch methods\n\n+    def make_default_options_response(self, ctx: AppContext) -> Response:",
+          "url": "https://github.com/pallets/flask/commit/6a64969009bf1898bd302e6a9633f71942523f7f",
+          "author": "David Lord",
+          "date": "2025-09-19",
+          "provenance": "git"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-11T21:25:11+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/helpers.py",
+      "lines": [
+        543,
+        543
+      ],
+      "question": "Why does this code exist?",
+      "mode": "evidence_only",
+      "abstained": true,
+      "origin_sha": "fc82dd50e39700b14799df17578e2497b8f0248c",
+      "total_ms": 6000.4,
+      "stage_ms": {
+        "origin": 727.8,
+        "github": 891.9,
+        "synthesize": 4314.4
+      },
+      "github_lookups": 3,
+      "github_requests": 3,
+      "cache_hits": 2,
+      "used_agent_loop": false,
+      "gap_kinds": [],
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "",
+      "fallbacks": [],
+      "claims_drafted": 0,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 1,
+      "evidence_items": 10,
+      "model_calls": 0,
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.0,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "high",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Evidence only",
+      "summary": "These lines were introduced in commit fc82dd50e3 (\"Re-add filename param for send_from_directory\", Grey Li, 2021-05-12). No model was used, so the evidence below has not been interpreted; read it directly.",
+      "cited": false,
+      "limitations": [
+        "The model could not be used (Gemini daily quota used up; it resets at midnight Pacific time (rerun the benchmark with --resume then)), so the evidence is shown without an explanation."
+      ],
+      "error": "",
+      "use_agent": false,
+      "claims": [
+        {
+          "text": "The lines were introduced in \"Re-add filename param for send_from_directory\".",
+          "source_ids": [
+            "commit:fc82dd50e397"
+          ],
+          "support": "direct"
+        }
+      ],
+      "removed_claims": [],
+      "cited_evidence": [
+        {
+          "id": "commit:fc82dd50e397",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "introduced_by",
+          "title": "Re-add filename param for send_from_directory",
+          "excerpt": "Re-add filename param for send_from_directory\n\nAdd a deprecation warning for the old name\n\n+def send_from_directory(\n+    directory: str, path: str, filename: t.Optional[str] = None, **kwargs: t.Any\n+) -> \"Response\":",
+          "url": "https://github.com/pallets/flask/commit/fc82dd50e39700b14799df17578e2497b8f0248c",
+          "author": "Grey Li",
+          "date": "2021-05-12",
+          "provenance": "git"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-11T21:25:17+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/ctx.py",
+      "lines": [
+        498,
+        498
+      ],
+      "question": "Why does this code exist?",
+      "mode": "evidence_only",
+      "abstained": true,
+      "origin_sha": "c2705ffd9ce1dc8476cb29eaf5ff5d4c719852d9",
+      "total_ms": 5980.3,
+      "stage_ms": {
+        "origin": 814.4,
+        "github": 998.3,
+        "synthesize": 4108.6
+      },
+      "github_lookups": 6,
+      "github_requests": 6,
+      "cache_hits": 2,
+      "used_agent_loop": false,
+      "gap_kinds": [],
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "",
+      "fallbacks": [],
+      "claims_drafted": 0,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 1,
+      "evidence_items": 13,
+      "model_calls": 0,
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.0,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "high",
+        "historical_consistency": "medium"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Evidence only",
+      "summary": "These lines were introduced in commit c2705ffd9c (\"merge app and request context\", David Lord, 2025-09-12). No model was used, so the evidence below has not been interpreted; read it directly.",
+      "cited": false,
+      "limitations": [
+        "The model could not be used (Gemini daily quota used up; it resets at midnight Pacific time (rerun the benchmark with --resume then)), so the evidence is shown without an explanation."
+      ],
+      "error": "",
+      "use_agent": false,
+      "claims": [
+        {
+          "text": "The lines were introduced in \"merge app and request context\".",
+          "source_ids": [
+            "commit:c2705ffd9ce1"
+          ],
+          "support": "direct"
+        }
+      ],
+      "removed_claims": [],
+      "cited_evidence": [
+        {
+          "id": "commit:c2705ffd9ce1",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "introduced_by",
+          "title": "merge app and request context",
+          "excerpt": "merge app and request context\n\n+        try:\n+            if self._request is not None:\n+                self.app.do_teardown_request(exc)\n+                self._request.close()\n+        finally:\n+            self.app.do_teardown_appcontext(exc)\n+            _cv_app.reset(self._cv_token)\n+            self._cv_token = None\n+            appcontext_popped.send(self.app, _async_wrapper=self.app.ensure_sync)\n+\n+    def __enter__(self) -> te.Self:",
+          "url": "https://github.com/pallets/flask/commit/c2705ffd9ce1dc8476cb29eaf5ff5d4c719852d9",
+          "author": "David Lord",
+          "date": "2025-09-12",
+          "provenance": "git"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-11T21:25:23+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/config.py",
+      "lines": [
+        126,
+        126
+      ],
+      "question": "Why does this code exist?",
+      "mode": "evidence_only",
+      "abstained": true,
+      "origin_sha": "08a283af5efc999d4f1e29275317a5c0c05c6f7b",
+      "total_ms": 6022.1,
+      "stage_ms": {
+        "origin": 703.5,
+        "github": 192.4,
+        "synthesize": 5060.5
+      },
+      "github_lookups": 3,
+      "github_requests": 3,
+      "cache_hits": 0,
+      "used_agent_loop": false,
+      "gap_kinds": [],
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "",
+      "fallbacks": [],
+      "claims_drafted": 0,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 1,
+      "evidence_items": 11,
+      "model_calls": 0,
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.0,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "high",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Evidence only",
+      "summary": "These lines were introduced in commit 08a283af5e (\"Allow loading of environment variables into the config\", pgjones, 2022-03-08). No model was used, so the evidence below has not been interpreted; read it directly.",
+      "cited": false,
+      "limitations": [
+        "The model could not be used (Gemini daily quota used up; it resets at midnight Pacific time (rerun the benchmark with --resume then)), so the evidence is shown without an explanation."
+      ],
+      "error": "",
+      "use_agent": false,
+      "claims": [
+        {
+          "text": "The lines were introduced in \"Allow loading of environment variables into the config\".",
+          "source_ids": [
+            "commit:08a283af5efc"
+          ],
+          "support": "direct"
+        }
+      ],
+      "removed_claims": [],
+      "cited_evidence": [
+        {
+          "id": "commit:08a283af5efc",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "introduced_by",
+          "title": "Allow loading of environment variables into the config",
+          "excerpt": "Allow loading of environment variables into the config\n\nThis new method will pick out any environment variables with a certain\nprefix and place them into the config named without the prefix. This\nmakes it easy to use environment variables to configure the app as is\nnow more popular than when Flask started.\n\nThe prefix should ensure that the environment isn't polluted and the\nconfig isn't polluted by environment variables.\n\nI've followed the dynaconf convention of trying to parse the\nenvironment variable and then falling back to the raw value if parsing\nfails.\n\n+    def from_prefixed_env(\n+        self,\n+        prefix: str = \"FLASK_\",\n+        *,\n+        loads: t.Callable[[t.Union[str, bytes]], t.Any] = _json_loads,\n+    ) -> bool:\n+        \"\"\"Updates the config from environment variables with the prefix.\n+\n+        Calling this method will result in every environment variable\n+        starting with **prefix** being placed into the configuration\n+        without the **prefix**. The prefix is configurable as an\n+        argument. Note that this method updates the existing config.\n+\n+        For example if there is an environment variable\n+        ``FLASK_SECRET_KEY`` with value ``secretly`` and the prefix is\n+        ``FLASK_`` the config will contain the key ``SECRET_KEY`` with\n+        the value ``secretly`` after calling this method.\n+\n+        The value of the environment variable will be passed to the\n+        **loads** parameter before being placed into the config. By\n+ \u2026",
+          "url": "https://github.com/pallets/flask/commit/08a283af5efc999d4f1e29275317a5c0c05c6f7b",
+          "author": "pgjones",
+          "date": "2022-03-08",
+          "provenance": "git"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-11T21:25:29+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/sessions.py",
+      "lines": [
+        362,
+        362
+      ],
+      "question": "Why does this code exist?",
+      "mode": "evidence_only",
+      "abstained": true,
+      "origin_sha": "b707bf443afe856b77e09b7a41592f10d46e02df",
+      "total_ms": 6072.4,
+      "stage_ms": {
+        "origin": 649.3,
+        "github": 242.7,
+        "synthesize": 5111.8
+      },
+      "github_lookups": 4,
+      "github_requests": 4,
+      "cache_hits": 0,
+      "used_agent_loop": false,
+      "gap_kinds": [],
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "",
+      "fallbacks": [],
+      "claims_drafted": 0,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 1,
+      "evidence_items": 16,
+      "model_calls": 0,
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.0,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "high",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Evidence only",
+      "summary": "These lines were introduced in commit b707bf443a (\"Preserve HttpOnly flag when deleting session cookie\", uedvt359, 2022-03-15). No model was used, so the evidence below has not been interpreted; read it directly.",
+      "cited": false,
+      "limitations": [
+        "The model could not be used (Gemini daily quota used up; it resets at midnight Pacific time (rerun the benchmark with --resume then)), so the evidence is shown without an explanation."
+      ],
+      "error": "",
+      "use_agent": false,
+      "claims": [
+        {
+          "text": "The lines were introduced in \"Preserve HttpOnly flag when deleting session cookie\".",
+          "source_ids": [
+            "commit:b707bf443afe"
+          ],
+          "support": "direct"
+        }
+      ],
+      "removed_claims": [],
+      "cited_evidence": [
+        {
+          "id": "commit:b707bf443afe",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "introduced_by",
+          "title": "Preserve HttpOnly flag when deleting session cookie",
+          "excerpt": "Preserve HttpOnly flag when deleting session cookie\n\nfixes #4485\n\n+                    name,\n+                    domain=domain,\n+                    path=path,\n+                    secure=secure,\n+                    samesite=samesite,\n+                    httponly=httponly,",
+          "url": "https://github.com/pallets/flask/commit/b707bf443afe856b77e09b7a41592f10d46e02df",
+          "author": "uedvt359",
+          "date": "2022-03-15",
+          "provenance": "git"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-11T21:25:35+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/json/provider.py",
+      "lines": [
+        150,
+        150
+      ],
+      "question": "Why does this code exist?",
+      "mode": "evidence_only",
+      "abstained": true,
+      "origin_sha": "69f9845ef2da3051d74d4dade3e88ccf5b2ee3de",
+      "total_ms": 5896.8,
+      "stage_ms": {
+        "origin": 571.5,
+        "github": 189.9,
+        "synthesize": 5067.5
+      },
+      "github_lookups": 3,
+      "github_requests": 3,
+      "cache_hits": 0,
+      "used_agent_loop": false,
+      "gap_kinds": [],
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "",
+      "fallbacks": [],
+      "claims_drafted": 0,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 1,
+      "evidence_items": 2,
+      "model_calls": 0,
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.0,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "medium",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Evidence only",
+      "summary": "These lines were introduced in commit 69f9845ef2 (\"add json provider interface\", David Lord, 2022-07-13). No model was used, so the evidence below has not been interpreted; read it directly.",
+      "cited": false,
+      "limitations": [
+        "The model could not be used (Gemini daily quota used up; it resets at midnight Pacific time (rerun the benchmark with --resume then)), so the evidence is shown without an explanation."
+      ],
+      "error": "",
+      "use_agent": false,
+      "claims": [
+        {
+          "text": "The lines were introduced in \"add json provider interface\".",
+          "source_ids": [
+            "commit:69f9845ef2da"
+          ],
+          "support": "direct"
+        }
+      ],
+      "removed_claims": [],
+      "cited_evidence": [
+        {
+          "id": "commit:69f9845ef2da",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "introduced_by",
+          "title": "add json provider interface",
+          "excerpt": "add json provider interface\n\n+from __future__ import annotations\n+\n+import dataclasses\n+import decimal\n+import json\n+import typing as t\n+import uuid\n+import weakref\n+from datetime import date\n+\n+from werkzeug.http import http_date\n+\n+from ..globals import request\n+\n+if t.TYPE_CHECKING:  # pragma: no cover\n+    from ..app import Flask\n+    from ..wrappers import Response\n+\n+\n+class JSONProvider:\n+    \"\"\"A standard set of JSON operations for an application. Subclasses\n+    of this can be used to customize JSON behavior or use different\n+    JSON libraries.\n+\n+    To implement a provider for a specific library, subclass this base\n+    class and implement at least :meth:`dumps` and :meth:`loads`. All\n+    other methods have default implementations.\n+\n+    To use a different provider, either subclass ``Flask`` and set\n+    :attr:`~flask.Flask.json_provider_class` to a provider class, or set\n+    :attr:`app.json <flask.Flask.json>` to an instance of the class.\n+\n+    :param app: An application instance. This will be stored as a\n+        :class:`weakref.proxy` on the :attr:`_app` attribute.\n+\n+    .. versionadded:: 2.2\n+    \"\"\"\n+\n+    def __init__(self, app: Flask) -> None:\n+        self._app = weakref.proxy(app)\n+\n+    def dumps(self, obj: t.Any, **kwargs: t.Any) -> str:\n+        \"\"\"Serialize data as JSON.\n+\n+        :param obj: The data to serialize.\n+        :param kwargs: May be passed to the underlying JSON library.\n+        \"\"\"\n+        raise NotImplementedError\n+\n+    def dum \u2026",
+          "url": "https://github.com/pallets/flask/commit/69f9845ef2da3051d74d4dade3e88ccf5b2ee3de",
+          "author": "David Lord",
+          "date": "2022-07-13",
+          "provenance": "git"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-11T21:25:54+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/cli.py",
+      "lines": [
+        698,
+        698
+      ],
+      "question": "Why does this code exist?",
+      "mode": "full",
+      "abstained": false,
+      "origin_sha": "2c3160304278d323da8485057770926d1b582579",
+      "total_ms": 18265.0,
+      "stage_ms": {
+        "origin": 747.3,
+        "github": 232.2,
+        "synthesize": 16448.2,
+        "verify": 770.9
+      },
+      "github_lookups": 4,
+      "github_requests": 4,
+      "cache_hits": 0,
+      "used_agent_loop": false,
+      "gap_kinds": [],
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "gemini-3.6-flash",
+      "fallbacks": [],
+      "claims_drafted": 2,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 2,
+      "evidence_items": 13,
+      "model_calls": 2,
+      "tokens": {
+        "input": 2990,
+        "output": 471,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.003386,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "high",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Documented rationale",
+      "summary": "The `load_dotenv` function signature was updated to support passing `load_defaults` so that default dotenv files (`.env` and `.flaskenv`) can be loaded in addition to a custom path passed via the CLI. This change ensures that explicit env file arguments take precedence over default dotenv files as requested in issue #5628.",
+      "cited": true,
+      "limitations": [
+        "The evidence provided does not include the earlier historical discussion in issue #5532 referenced by issue #5628."
+      ],
+      "error": "",
+      "use_agent": false,
+      "claims": [
+        {
+          "text": "Issue #5628 reported that custom env file arguments (`-e file`) did not take precedence over default `.env` and `.flaskenv` files, requiring an update to env file loading precedence.",
+          "source_ids": [
+            "issue:5628"
+          ],
+          "support": "direct"
+        },
+        {
+          "text": "Pull request #5630 updated `load_dotenv` to accept `load_defaults: bool = True` so that default files are loaded in addition to the specified path unless `load_defaults=False` is explicitly set, establishing the precedence `os.environ` > `-e path` > `.env` > `.flaskenv`.",
+          "source_ids": [
+            "pr:5630",
+            "commit:2c3160304278"
+          ],
+          "support": "direct"
+        }
+      ],
+      "removed_claims": [],
+      "cited_evidence": [
+        {
+          "id": "commit:2c3160304278",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "introduced_by",
+          "title": "update env file precedence",
+          "excerpt": "update env file precedence\n\n+def load_dotenv(\n+    path: str | os.PathLike[str] | None = None, load_defaults: bool = True\n+) -> bool:\n+    \"\"\"Load \"dotenv\" files to set environment variables. A given path takes\n+    precedence over ``.env``, which takes precedence over ``.flaskenv``. After\n+    loading and combining these files, values are only set if the key is not\n+    already set in ``os.environ``.",
+          "url": "https://github.com/pallets/flask/commit/2c3160304278d323da8485057770926d1b582579",
+          "author": "David Lord",
+          "date": "2024-11-07",
+          "provenance": "git"
+        },
+        {
+          "id": "pr:5630",
+          "kind": "pull_request",
+          "tier": 2,
+          "relation": "introduced_in",
+          "title": "update env file precedence",
+          "excerpt": "Precedence is now `os.environ` > `-e path` > `.env` > `.flaskenv`; previously `-e path` was lowest precedence. `load_dotenv` now loads the default files in addition to the given path unless `load_defaults=False` is passed; previously only the given path or the defaults were loaded, not both. `ScriptInfo.load_dotenv_defaults` was added to track the setting between `FlaskGroup` and `_env_file_callback`. `_env_file_callback` only errors if a value was given for the option, so that it handles calling `load_dotenv` for all cases rather than loading defaults in `make_context`.\r\n\r\nfixes #5628",
+          "url": "https://github.com/pallets/flask/pull/5630",
+          "author": "davidism",
+          "date": "2024-11-07",
+          "provenance": "github"
+        },
+        {
+          "id": "issue:5628",
+          "kind": "issue",
+          "tier": 2,
+          "relation": "closes",
+          "title": "dotenv file arg should take precedence over default dotenv files",
+          "excerpt": "As pointed out in #5532, `-e file` is loaded after the default `.env` and `.flaskenv` files, which means it won't override env vars that are set by the defaults. It will be a little tricky to track during CLI startup, but I think it should be possible to fix this so that precedence is: `os.environ` > `-e path` > `.env` > `.flaskenv`.",
+          "url": "https://github.com/pallets/flask/issues/5628",
+          "author": "davidism",
+          "date": "2024-11-06",
+          "provenance": "github"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-11T21:25:59+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/wrappers.py",
+      "lines": [
+        55,
+        55
+      ],
+      "question": "Why does this code exist?",
+      "mode": "evidence_only",
+      "abstained": true,
+      "origin_sha": "c7a53888a1a514619b0611fd8b7928592f4ed612",
+      "total_ms": 5314.2,
+      "stage_ms": {
+        "origin": 686.4,
+        "github": 822.3,
+        "synthesize": 3741.4
+      },
+      "github_lookups": 4,
+      "github_requests": 4,
+      "cache_hits": 4,
+      "used_agent_loop": false,
+      "gap_kinds": [],
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "",
+      "fallbacks": [],
+      "claims_drafted": 0,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 1,
+      "evidence_items": 3,
+      "model_calls": 0,
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.0,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "high",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Evidence only",
+      "summary": "These lines were introduced in commit c7a53888a1 (\"add config and docs for limits\", David Lord, 2024-11-01). No model was used, so the evidence below has not been interpreted; read it directly.",
+      "cited": false,
+      "limitations": [
+        "The model could not be used (Gemini daily quota used up; it resets at midnight Pacific time (rerun the benchmark with --resume then)), so the evidence is shown without an explanation."
+      ],
+      "error": "",
+      "use_agent": false,
+      "claims": [
+        {
+          "text": "The lines were introduced in \"add config and docs for limits\".",
+          "source_ids": [
+            "commit:c7a53888a1a5"
+          ],
+          "support": "direct"
+        }
+      ],
+      "removed_claims": [],
+      "cited_evidence": [
+        {
+          "id": "commit:c7a53888a1a5",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "introduced_by",
+          "title": "add config and docs for limits",
+          "excerpt": "add config and docs for limits\n\n+    _max_content_length: int | None = None\n+    _max_form_memory_size: int | None = None\n+    _max_form_parts: int | None = None\n+",
+          "url": "https://github.com/pallets/flask/commit/c7a53888a1a514619b0611fd8b7928592f4ed612",
+          "author": "David Lord",
+          "date": "2024-11-01",
+          "provenance": "git"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-11T21:26:05+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/views.py",
+      "lines": [
+        56,
+        56
+      ],
+      "question": "Why does this code exist?",
+      "mode": "evidence_only",
+      "abstained": true,
+      "origin_sha": "44ffe6c6d6c90a414de32db1b03d5978f8770271",
+      "total_ms": 6033.9,
+      "stage_ms": {
+        "origin": 602.2,
+        "github": 691.3,
+        "synthesize": 4675.2
+      },
+      "github_lookups": 3,
+      "github_requests": 3,
+      "cache_hits": 3,
+      "used_agent_loop": false,
+      "gap_kinds": [],
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "",
+      "fallbacks": [],
+      "claims_drafted": 0,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 1,
+      "evidence_items": 5,
+      "model_calls": 0,
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.0,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "medium",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Evidence only",
+      "summary": "These lines were introduced in commit 44ffe6c6d6 (\"add __future__ annotations\", David Lord, 2023-04-20). No model was used, so the evidence below has not been interpreted; read it directly.",
+      "cited": false,
+      "limitations": [
+        "The model could not be used (Gemini daily quota used up; it resets at midnight Pacific time (rerun the benchmark with --resume then)), so the evidence is shown without an explanation."
+      ],
+      "error": "",
+      "use_agent": false,
+      "claims": [
+        {
+          "text": "The lines were introduced in \"add __future__ annotations\".",
+          "source_ids": [
+            "commit:44ffe6c6d6c9"
+          ],
+          "support": "direct"
+        }
+      ],
+      "removed_claims": [],
+      "cited_evidence": [
+        {
+          "id": "commit:44ffe6c6d6c9",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "introduced_by",
+          "title": "add __future__ annotations",
+          "excerpt": "add __future__ annotations\n\n+    provide_automatic_options: t.ClassVar[bool | None] = None",
+          "url": "https://github.com/pallets/flask/commit/44ffe6c6d6c90a414de32db1b03d5978f8770271",
+          "author": "David Lord",
+          "date": "2023-04-20",
+          "provenance": "git"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-11T21:26:11+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/sansio/scaffold.py",
+      "lines": [
+        709,
+        709
+      ],
+      "question": "Why does this code exist?",
+      "mode": "evidence_only",
+      "abstained": true,
+      "origin_sha": "6000e80acf931b05b4911c3fa7f3ba33e2b80e64",
+      "total_ms": 6001.9,
+      "stage_ms": {
+        "origin": 827.3,
+        "github": 810.1,
+        "synthesize": 4298.2
+      },
+      "github_lookups": 3,
+      "github_requests": 3,
+      "cache_hits": 3,
+      "used_agent_loop": false,
+      "gap_kinds": [],
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "",
+      "fallbacks": [],
+      "claims_drafted": 0,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 1,
+      "evidence_items": 4,
+      "model_calls": 0,
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.0,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "medium",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Evidence only",
+      "summary": "These lines were introduced in commit 6000e80acf (\"address mypy strict findings\", David Lord, 2023-12-14). No model was used, so the evidence below has not been interpreted; read it directly.",
+      "cited": false,
+      "limitations": [
+        "The model could not be used (Gemini daily quota used up; it resets at midnight Pacific time (rerun the benchmark with --resume then)), so the evidence is shown without an explanation."
+      ],
+      "error": "",
+      "use_agent": false,
+      "claims": [
+        {
+          "text": "The lines were introduced in \"address mypy strict findings\".",
+          "source_ids": [
+            "commit:6000e80acf93"
+          ],
+          "support": "direct"
+        }
+      ],
+      "removed_claims": [],
+      "cited_evidence": [
+        {
+          "id": "commit:6000e80acf93",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "introduced_by",
+          "title": "address mypy strict findings",
+          "excerpt": "address mypy strict findings\n\n+def _endpoint_from_view_func(view_func: ft.RouteCallable) -> str:",
+          "url": "https://github.com/pallets/flask/commit/6000e80acf931b05b4911c3fa7f3ba33e2b80e64",
+          "author": "David Lord",
+          "date": "2023-12-14",
+          "provenance": "git"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-11T21:26:17+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/templating.py",
+      "lines": [
+        123,
+        123
+      ],
+      "question": "Why does this code exist?",
+      "mode": "evidence_only",
+      "abstained": true,
+      "origin_sha": "6a64969009bf1898bd302e6a9633f71942523f7f",
+      "total_ms": 5965.1,
+      "stage_ms": {
+        "origin": 614.5,
+        "github": 1155.4,
+        "synthesize": 4125.4
+      },
+      "github_lookups": 5,
+      "github_requests": 5,
+      "cache_hits": 5,
+      "used_agent_loop": false,
+      "gap_kinds": [],
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "",
+      "fallbacks": [],
+      "claims_drafted": 0,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 1,
+      "evidence_items": 8,
+      "model_calls": 0,
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.0,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "high",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Evidence only",
+      "summary": "These lines were introduced in commit 6a64969009 (\"pass context through dispatch methods\", David Lord, 2025-09-19). No model was used, so the evidence below has not been interpreted; read it directly.",
+      "cited": false,
+      "limitations": [
+        "The model could not be used (Gemini daily quota used up; it resets at midnight Pacific time (rerun the benchmark with --resume then)), so the evidence is shown without an explanation."
+      ],
+      "error": "",
+      "use_agent": false,
+      "claims": [
+        {
+          "text": "The lines were introduced in \"pass context through dispatch methods\".",
+          "source_ids": [
+            "commit:6a64969009bf"
+          ],
+          "support": "direct"
+        }
+      ],
+      "removed_claims": [],
+      "cited_evidence": [
+        {
+          "id": "commit:6a64969009bf",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "introduced_by",
+          "title": "pass context through dispatch methods",
+          "excerpt": "pass context through dispatch methods\n\n+def _render(ctx: AppContext, template: Template, context: dict[str, t.Any]) -> str:\n+    app = ctx.app\n+    app.update_template_context(ctx, context)",
+          "url": "https://github.com/pallets/flask/commit/6a64969009bf1898bd302e6a9633f71942523f7f",
+          "author": "David Lord",
+          "date": "2025-09-19",
+          "provenance": "git"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-11T21:26:23+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/testing.py",
+      "lines": [
+        136,
+        136
+      ],
+      "question": "Why does this code exist?",
+      "mode": "evidence_only",
+      "abstained": true,
+      "origin_sha": "77237093da25438c88b0a74c374a397d4bf823eb",
+      "total_ms": 6020.2,
+      "stage_ms": {
+        "origin": 458.2,
+        "github": 816.5,
+        "synthesize": 4671.0
+      },
+      "github_lookups": 3,
+      "github_requests": 3,
+      "cache_hits": 3,
+      "used_agent_loop": false,
+      "gap_kinds": [],
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "",
+      "fallbacks": [],
+      "claims_drafted": 0,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 1,
+      "evidence_items": 4,
+      "model_calls": 0,
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.0,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "medium",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Evidence only",
+      "summary": "These lines were introduced in commit 77237093da (\"Add initial type hints\", pgjones, 2021-04-24). No model was used, so the evidence below has not been interpreted; read it directly.",
+      "cited": false,
+      "limitations": [
+        "The model could not be used (Gemini daily quota used up; it resets at midnight Pacific time (rerun the benchmark with --resume then)), so the evidence is shown without an explanation."
+      ],
+      "error": "",
+      "use_agent": false,
+      "claims": [
+        {
+          "text": "The lines were introduced in \"Add initial type hints\".",
+          "source_ids": [
+            "commit:77237093da25"
+          ],
+          "support": "direct"
+        }
+      ],
+      "removed_claims": [],
+      "cited_evidence": [
+        {
+          "id": "commit:77237093da25",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "introduced_by",
+          "title": "Add initial type hints",
+          "excerpt": "Add initial type hints\n\nThis should make it easier for users to correctly use Flask. The hints\nare from Quart.\n\n+    def session_transaction(\n+        self, *args: t.Any, **kwargs: t.Any\n+    ) -> t.Generator[SessionMixin, None, None]:",
+          "url": "https://github.com/pallets/flask/commit/77237093da25438c88b0a74c374a397d4bf823eb",
+          "author": "pgjones",
+          "date": "2021-04-24",
+          "provenance": "git"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-11T21:26:36+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/debughelpers.py",
+      "lines": [
+        23,
+        23
+      ],
+      "question": "Why does this code exist?",
+      "mode": "full",
+      "abstained": false,
+      "origin_sha": "2e022cb2727cfa99355261f2c18d1e0fc56e82ee",
+      "total_ms": 12800.2,
+      "stage_ms": {
+        "origin": 643.2,
+        "github": 359.9,
+        "synthesize": 7698.2,
+        "verify": 4027.8
+      },
+      "github_lookups": 1,
+      "github_requests": 1,
+      "cache_hits": 1,
+      "used_agent_loop": false,
+      "gap_kinds": [],
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "gemini-3.6-flash",
+      "fallbacks": [],
+      "claims_drafted": 2,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 2,
+      "evidence_items": 1,
+      "model_calls": 2,
+      "tokens": {
+        "input": 2523,
+        "output": 390,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.002562,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "low",
+        "evidence_completeness": "low",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Documented rationale",
+      "summary": "The `DebugFilesKeyError` class was added to provide a clearer, more helpful error message when a requested file key is missing from `request.files`. It specifically informs developers if they forgot to include `enctype=\"multipart/form-data\"` on their HTML form.",
+      "cited": true,
+      "limitations": [
+        "No associated pull request or issue discussion was found for this 2011 commit.",
+        "No pull request found for the origin commit; the commit message is the only discussion on record"
+      ],
+      "error": "",
+      "use_agent": false,
+      "claims": [
+        {
+          "text": "The commit adds `debughelpers` so Flask can alert developers when they forget to specify `enctype` on HTML forms.",
+          "source_ids": [
+            "commit:2e022cb2727c"
+          ],
+          "support": "direct"
+        },
+        {
+          "text": "`DebugFilesKeyError` is raised from `request.files` during debugging to give a better error message than a generic KeyError or BadRequest.",
+          "source_ids": [
+            "commit:2e022cb2727c"
+          ],
+          "support": "direct"
+        }
+      ],
+      "removed_claims": [],
+      "cited_evidence": [
+        {
+          "id": "commit:2e022cb2727c",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "introduced_by",
+          "title": "Added debughelpers.  Flask will now tell you if you forget enctype",
+          "excerpt": "Added debughelpers.  Flask will now tell you if you forget enctype\n\n+# -*- coding: utf-8 -*-\n+\"\"\"\n+    flask.debughelpers\n+    ~~~~~~~~~~~~~~~~~~\n+\n+    Various helpers to make the development experience better.\n+\n+    :copyright: (c) 2011 by Armin Ronacher.\n+    :license: BSD, see LICENSE for more details.\n+\"\"\"\n+\n+\n+class DebugFilesKeyError(KeyError, AssertionError):\n+    \"\"\"Raised from request.files during debugging.  The idea is that it can\n+    provide a better error message than just a generic KeyError/BadRequest.\n+    \"\"\"\n+\n+    def __init__(self, request, key):\n+        form_matches = request.form.getlist(key)\n+        buf = ['You tried to access the file \"%s\" in the request.files '\n+               'dictionary but it does not exist.  The mimetype for the request '\n+               'is \"%s\" instead of \"multipart/form-data\" which means that no '\n+               'files were transmitted.  To fix this error you most likely have '\n+               'to provide enctype=\"multipart/form-data\" in your form.' %\n+               (key, request.mimetype)]\n+        if form_matches:\n+            buf.append('\\n\\nThe browser instead most likely submitted the '\n+                       'filenames in the form.  This was submitted: %s' %\n+                       ', '.join('\"%s\"' % x for x in form_matches))\n+        self.msg = ''.join(buf)\n+\n+    def __str__(self):\n+        return self.msg\n+\n+\n+def make_enctype_error_multidict(request):\n+    \"\"\"Since Flask 0.8 we're monkeypatching the files objec \u2026",
+          "url": "https://github.com/pallets/flask/commit/2e022cb2727cfa99355261f2c18d1e0fc56e82ee",
+          "author": "Armin Ronacher",
+          "date": "2011-08-05",
+          "provenance": "git"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-11T21:26:41+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/app.py",
+      "lines": [
+        880,
+        880
+      ],
+      "question": "Why does this code exist?",
+      "mode": "evidence_only",
+      "abstained": true,
+      "origin_sha": "77237093da25438c88b0a74c374a397d4bf823eb",
+      "total_ms": 5206.4,
+      "stage_ms": {
+        "origin": 3022.1,
+        "github": 228.1,
+        "synthesize": 1892.8
+      },
+      "github_lookups": 3,
+      "github_requests": 3,
+      "cache_hits": 3,
+      "used_agent_loop": false,
+      "gap_kinds": [],
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "",
+      "fallbacks": [],
+      "claims_drafted": 0,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 1,
+      "evidence_items": 4,
+      "model_calls": 0,
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.0,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "medium",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Evidence only",
+      "summary": "These lines were introduced in commit 77237093da (\"Add initial type hints\", pgjones, 2021-04-24). No model was used, so the evidence below has not been interpreted; read it directly.",
+      "cited": false,
+      "limitations": [
+        "The model could not be used (Gemini daily quota used up; it resets at midnight Pacific time (rerun the benchmark with --resume then)), so the evidence is shown without an explanation."
+      ],
+      "error": "",
+      "use_agent": false,
+      "claims": [
+        {
+          "text": "The lines were introduced in \"Add initial type hints\".",
+          "source_ids": [
+            "commit:77237093da25"
+          ],
+          "support": "direct"
+        }
+      ],
+      "removed_claims": [],
+      "cited_evidence": [
+        {
+          "id": "commit:77237093da25",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "introduced_by",
+          "title": "Add initial type hints",
+          "excerpt": "Add initial type hints\n\nThis should make it easier for users to correctly use Flask. The hints\nare from Quart.\n\n+    def handle_user_exception(\n+        self, e: Exception\n+    ) -> t.Union[HTTPException, ResponseReturnValue]:",
+          "url": "https://github.com/pallets/flask/commit/77237093da25438c88b0a74c374a397d4bf823eb",
+          "author": "pgjones",
+          "date": "2021-04-24",
+          "provenance": "git"
+        }
+      ]
+    }
+  ]
+}

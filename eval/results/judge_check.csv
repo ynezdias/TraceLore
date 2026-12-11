@@ -1,0 +1,786 @@
+run,path,lines,answered_by,claim_n,claim,support,source_ids,cited_excerpt,judge_model,judge_verdict,judge_reason,human
+live-20261211-212436,src/flask/sansio/app.py,639-639,gemini-3.6-flash,0,The line checking if `provide_automatic_options is None` was introduced so view functions could opt out of or enable Flask's default automatic OPTIONS handling.,direct,commit:3b31df81aecc,"[commit:3b31df81aecc] View functions can opt out of the default OPTIONS implementation: View functions can opt out of the default OPTIONS implementation
+
++
++        # starting with Flask 0.8 the view_func object can disable and
++        # force-enable the automatic options handling.
++        provide_automatic_options = getattr(view_func,
++            'provide_automatic_options', None)
++
++        if provide_automatic_options is None:
++            if 'OPTIONS' not in methods:
++                methods = tuple(methods) + ('OPTIONS',)
++                provide_automatic_options = True
++            else:
++                provide_automatic_options = False",gemini-3.8-flash,supported,"The commit title and inline comment explicitly state that starting with Flask 0.8, the view_func object can disable and force-enable automatic options handling, directly introducing this check.",
+live-20261211-212436,src/flask/sansio/app.py,639-639,gemini-3.6-flash,1, The check was restructured in subsequent maintenance when fixing `provide_automatic_options` overrides and route handling.,direct,commit:e82db2ca3a22 pr:5917,"[commit:e82db2ca3a22] fix provide_automatic_options override: fix provide_automatic_options override
+
+[pr:5917] fix provide_automatic_options override: `OPTIONS` is added correctly whenever `provide_automatic_options` is set. Previously, it was only added if the argument was not passed and was not set as an attribute; it could only be disabled, not enabled.
+
+Also cleans up the tests about options. Fixes some other tests that were inadvertently adding duplicate routes.
+
+fixes #5916",gemini-3.8-flash,supported,The commit and pull request both detail fixing the provide_automatic_options override behavior alongside duplicate route test fixes.,
+live-20261211-212436,src/flask/app.py,1092-1092,gemini-3.6-flash,0,The signature of `make_default_options_response` was updated to accept `ctx: AppContext` so that request dispatch methods pass the context object directly rather than accessing global context proxies.,direct,commit:6a64969009bf pr:5818 issue:5815,"[commit:6a64969009bf] pass context through dispatch methods: pass context through dispatch methods
+
++    def make_default_options_response(self, ctx: AppContext) -> Response:
+
+[pr:5818] pass context through dispatch methods: The current `AppContext` object is passed through the various request dispatch methods, rather than each method accessing the proxies. closes #5815 
+
+@pgjones first proposed this in #5229 as a way to speed up dispatch especially for Quart and async views. This PR applies to more methods, and also implements compatibility during a deprecation period.
+
+Dispatch methods now take `ctx: AppContext` as the first parameter. The following `Flask` methods were changed:
+
+- `update_template_context`
+- `handle_http_exception`
+- `handle_user_exception`
+- `handle_exception`
+- `log_exception`
+- `dispatch_request`
+- `full_dispatch_request`
+- `finalize_request`
+- `make_default_options_response`
+- `preprocess_request`
+- `process_response`
+- `do_teardown_request`
+- `do_teardown_appcontext`
+
+`url_for` and `make_response` were not changed, as it's much more likely that these are called from user code that only has access to the proxy.
+
+An `__init_subclass__` class method is added to detect old signatures on subclasses of `Flask`. The second parameter is inspected (first is self). If it is not annotated, it must be named `ctx`. If it is annotated, it must either be the string or class `AppContext`. If an old signature is detected, the method is wrapped to remove the argument when other `Flask` methods call it during dispatch. The base method is also wrapped to inject the argument so that `super().base_method` from the overridden method will continue to work.
+
+I did not appl …
+
+[issue:5815] pass context internally instead of using contextvars: Currently, there are a bunch of different methods on the `Flask` class that run to dispatch each request. Many of these access `request` and other context proxies. We should update them to pass the `AppContext` everywhere instead. This is more convenient after #5812 with only one context object instead of two. As @pgjones pointed out in #5229, not having to access the contextvar is a significant speedup to ASGI Quart, although it doesn't appear to affect WSGI Flask as much. Perhaps if we were serving with greenlets and so contexts were switching more, it would be more noticeable in Flask too.
+
+The obvious problem is that it is a breaking change to the signatures of all these methods. I'm unsure how many methods are affected, but I'm also unsure how many projects are even subclassing `Flask` to override any of the methods. The fact that the methods are public seems unintentional, compared to the much more common ways of configuring and customizing an app.
+
+We could continue to support both signatures, showing a deprecation warning for the old one, by adding some detection to `Flask.__init__`. This would add some amount of time during app setup, but wouldn't affect runtime performance of the app.
+
+---
+
+Another idea I had for the future was to have `@route` and other decorators inspect the signature of the decorated function, to allow injecting `request`, `app`, etc. if users would rather use that pattern than import the proxies. Having the request object directly available in a …",gemini-3.8-flash,supported,"commit:6a64969009bf shows make_default_options_response updated to take ctx: AppContext, and pr:5818 explicitly states AppContext is now passed through dispatch methods including make_default_options_response rather than accessing proxies.",
+live-20261211-212436,src/flask/app.py,1092-1092,gemini-3.6-flash,1,"Passing the context directly avoids the performance penalty of context variable lookups during request dispatch, especially for Quart and async views.",direct,pr:5818 issue:5815 pr:5229,"[pr:5818] pass context through dispatch methods: The current `AppContext` object is passed through the various request dispatch methods, rather than each method accessing the proxies. closes #5815 
+
+@pgjones first proposed this in #5229 as a way to speed up dispatch especially for Quart and async views. This PR applies to more methods, and also implements compatibility during a deprecation period.
+
+Dispatch methods now take `ctx: AppContext` as the first parameter. The following `Flask` methods were changed:
+
+- `update_template_context`
+- `handle_http_exception`
+- `handle_user_exception`
+- `handle_exception`
+- `log_exception`
+- `dispatch_request`
+- `full_dispatch_request`
+- `finalize_request`
+- `make_default_options_response`
+- `preprocess_request`
+- `process_response`
+- `do_teardown_request`
+- `do_teardown_appcontext`
+
+`url_for` and `make_response` were not changed, as it's much more likely that these are called from user code that only has access to the proxy.
+
+An `__init_subclass__` class method is added to detect old signatures on subclasses of `Flask`. The second parameter is inspected (first is self). If it is not annotated, it must be named `ctx`. If it is annotated, it must either be the string or class `AppContext`. If an old signature is detected, the method is wrapped to remove the argument when other `Flask` methods call it during dispatch. The base method is also wrapped to inject the argument so that `super().base_method` from the overridden method will continue to work.
+
+I did not appl …
+
+[issue:5815] pass context internally instead of using contextvars: Currently, there are a bunch of different methods on the `Flask` class that run to dispatch each request. Many of these access `request` and other context proxies. We should update them to pass the `AppContext` everywhere instead. This is more convenient after #5812 with only one context object instead of two. As @pgjones pointed out in #5229, not having to access the contextvar is a significant speedup to ASGI Quart, although it doesn't appear to affect WSGI Flask as much. Perhaps if we were serving with greenlets and so contexts were switching more, it would be more noticeable in Flask too.
+
+The obvious problem is that it is a breaking change to the signatures of all these methods. I'm unsure how many methods are affected, but I'm also unsure how many projects are even subclassing `Flask` to override any of the methods. The fact that the methods are public seems unintentional, compared to the much more common ways of configuring and customizing an app.
+
+We could continue to support both signatures, showing a deprecation warning for the old one, by adding some detection to `Flask.__init__`. This would add some amount of time during app setup, but wouldn't affect runtime performance of the app.
+
+---
+
+Another idea I had for the future was to have `@route` and other decorators inspect the signature of the decorated function, to allow injecting `request`, `app`, etc. if users would rather use that pattern than import the proxies. Having the request object directly available in a …
+
+[pr:5229] Pass the request ctx rather than use the globals in the app: The globals have a performance penalty which can be justified for the convinience in user code. In the app however the ctx can easily be passed through the method calls thereby reducing the performance penalty.
+
+This may affect extensions if they have subclassed the app and overridden these methods.
+
+Checklist:
+
+- [x] Add tests that demonstrate the correct behavior of the change. Tests should fail without the change.
+- [x] Add or update relevant docs, in the docs folder and in code.
+- [x] Add an entry in `CHANGES.rst` summarizing the change and linking to the issue.
+- [x] Add `.. versionchanged::` entries in any relevant code docs.
+- [x] Run `pre-commit` hooks and fix any issues.
+- [x] Run `pytest` and `tox`, no tests failed.",gemini-3.8-flash,supported,"pr:5818 and issue:5815 explicitly state that avoiding context variable lookups speeds up dispatch, particularly for Quart and async views, and pr:5229 describes reducing the performance penalty of globals by passing context directly.",
+live-20261211-212436,src/flask/helpers.py,543-543,gemini-3.6-flash,0, had the `filename` parameter re-added with a deprecation warning in PR #4019 so it could be safely removed in version 2.1.0.,direct,pr:4019 commit:fc82dd50e397,"[pr:4019] Re-add filename parameter for send_from_directory: Re-add the `filename` parameter with a deprecation warning, then we can remove it in 2.1.0.
+
+[commit:fc82dd50e397] Re-add filename param for send_from_directory: Re-add filename param for send_from_directory
+
+Add a deprecation warning for the old name
+
++def send_from_directory(
++    directory: str, path: str, filename: t.Optional[str] = None, **kwargs: t.Any
++) -> ""Response"":",gemini-3.8-flash,supported,PR #4019 and commit fc82dd50e397 explicitly state that the filename parameter for send_from_directory was re-added with a deprecation warning so that it could be removed in version 2.1.0.,
+live-20261211-212436,src/flask/ctx.py,498-498,gemini-3.6-flash,0,The line `_cv_app.reset(self._cv_token)` resets the context variable when popping the context as part of merging `RequestContext` into `AppContext`.,direct,commit:c2705ffd9ce1 pr:5812,"[commit:c2705ffd9ce1] merge app and request context: merge app and request context
+
++        try:
++            if self._request is not None:
++                self.app.do_teardown_request(exc)
++                self._request.close()
++        finally:
++            self.app.do_teardown_appcontext(exc)
++            _cv_app.reset(self._cv_token)
++            self._cv_token = None
++            appcontext_popped.send(self.app, _async_wrapper=self.app.ensure_sync)
++
++    def __enter__(self) -> te.Self:
+
+[pr:5812] merge app and request context: Merges the `RequestContext` class into the `AppContext` class. closes #5639
+
+A lot of the size of this PR is rewriting or cleaning up docs related to the contexts. See `ctx.py` for the bulk of the work, and even there it's pretty much no new code, mostly deduplication. The ""request context"" still exists, but what data is available on the context object is what distinguishes it from an ""app context"" now.
+
+How the user works with the context is pretty much unchanged. For example, `teardown_request` and `teardown_appcontext` still both exist, `app.app_context` and `app.test_request_context`, etc. All the same global proxies, `current_app`, `g`, `request`, and `session` still exist and are still available. in the same situations they were before.
+
+The difference is that we no longer have to track whether an app context is already pushed when pushing a request context. This was already sort of an artificial behavior, it was not something that would ever happen under intended/documented request or testing scenarios. Now, every request always sets the app, and the request if request data is given. This greatly simplifies the internal data, as we simply need to record the previous value of the context var to restore on pop.
+
+Some code in app internals was changed to use the contextvar directly, which code was already doing. This probably gains some tiny bit of performance rather than going through the proxies. When we go ahead with #5229 and beyond, we'll be passing around th …",gemini-3.8-flash,supported,Commit c2705ffd9ce1 and PR 5812 directly show adding `_cv_app.reset(self._cv_token)` on context teardown/pop as part of merging RequestContext into AppContext.,
+live-20261211-212436,src/flask/ctx.py,498-498,gemini-3.6-flash,1,Merging the app and request contexts simplified context management down to recording the previous value of the context variable to restore on pop.,direct,pr:5812 issue:5639,"[pr:5812] merge app and request context: Merges the `RequestContext` class into the `AppContext` class. closes #5639
+
+A lot of the size of this PR is rewriting or cleaning up docs related to the contexts. See `ctx.py` for the bulk of the work, and even there it's pretty much no new code, mostly deduplication. The ""request context"" still exists, but what data is available on the context object is what distinguishes it from an ""app context"" now.
+
+How the user works with the context is pretty much unchanged. For example, `teardown_request` and `teardown_appcontext` still both exist, `app.app_context` and `app.test_request_context`, etc. All the same global proxies, `current_app`, `g`, `request`, and `session` still exist and are still available. in the same situations they were before.
+
+The difference is that we no longer have to track whether an app context is already pushed when pushing a request context. This was already sort of an artificial behavior, it was not something that would ever happen under intended/documented request or testing scenarios. Now, every request always sets the app, and the request if request data is given. This greatly simplifies the internal data, as we simply need to record the previous value of the context var to restore on pop.
+
+Some code in app internals was changed to use the contextvar directly, which code was already doing. This probably gains some tiny bit of performance rather than going through the proxies. When we go ahead with #5229 and beyond, we'll be passing around th …
+
+[issue:5639] merge app and request contexts into a single context: Right now we have two separate contexts managed separately, the app and request contexts. This makes the implementation pretty complicated, as we need to maintain two context var stacks, and do a bunch of checks in the request context to make sure we're managing the correct app context. It makes an already confusing topic more complicated to explain: app context is active for requests and cli commands, don't push an app context before making a request, etc.
+
+I think merging the two contexts could be possible. The single context (`ExecutionContext`?) would have the `g`, `request`, and `session` attributes, but accessing `request` or `session` when not in a request would raise an error.",gemini-3.8-flash,supported,"PR 5812 explicitly states: 'This greatly simplifies the internal data, as we simply need to record the previous value of the context var to restore on pop.'",
+live-20261211-212436,src/flask/ctx.py,498-498,gemini-3.6-flash,2, The enclosing block was restructured to ensure all teardown callbacks are run even if errors occur.,direct,commit:fbb6f0bc4c60 pr:5928,"[commit:fbb6f0bc4c60] all teardown callbacks are called despite errors: all teardown callbacks are called despite errors
+
+[pr:5928] all teardown callbacks are called despite errors: Previously, Flask documented that teardown callbacks must not fail. Now, all callbacks will be called, and any errors are collected to be raised at the end. This applies to app and request teardown callbacks and signals. On Python >= 3.11, this will result in an `ExceptionGroup` each for app and request teardown, collected in an `ExceptionGroup` for overall teardown. On 3.10, the first collected error is raise, which basically matches what happens now.
+
+Also adjusts a bunch of tests to clean up any resources. None were failing with `ResourceWarning`, but this ensures they don't even if they fail for some other reason.",gemini-3.8-flash,partial,"PR 5928 and commit fbb6f0bc4c60 state that all teardown callbacks are now called despite errors, but the excerpts do not explicitly show the code changes or state that this enclosing block specifically was restructured.",
+live-20261211-212436,src/flask/config.py,126-126,gemini-3.6-flash,0,"The method was introduced to extract environment variables starting with a given prefix and populate the application configuration without that prefix, matching popular modern configuration practices.",direct,commit:08a283af5efc pr:4479,"[commit:08a283af5efc] Allow loading of environment variables into the config: Allow loading of environment variables into the config
+
+This new method will pick out any environment variables with a certain
+prefix and place them into the config named without the prefix. This
+makes it easy to use environment variables to configure the app as is
+now more popular than when Flask started.
+
+The prefix should ensure that the environment isn't polluted and the
+config isn't polluted by environment variables.
+
+I've followed the dynaconf convention of trying to parse the
+environment variable and then falling back to the raw value if parsing
+fails.
+
++    def from_prefixed_env(
++        self,
++        prefix: str = ""FLASK_"",
++        *,
++        loads: t.Callable[[t.Union[str, bytes]], t.Any] = _json_loads,
++    ) -> bool:
++        """"""Updates the config from environment variables with the prefix.
++
++        Calling this method will result in every environment variable
++        starting with **prefix** being placed into the configuration
++        without the **prefix**. The prefix is configurable as an
++        argument. Note that this method updates the existing config.
++
++        For example if there is an environment variable
++        ``FLASK_SECRET_KEY`` with value ``secretly`` and the prefix is
++        ``FLASK_`` the config will contain the key ``SECRET_KEY`` with
++        the value ``secretly`` after calling this method.
++
++        The value of the environment variable will be passed to the
++        **loads** parameter before being placed into the config. By
++ …
+
+[pr:4479] Allow loading of environment variables into the config: This new method will pick out any environment variables with a certain
+prefix and place them into the config named without the prefix. This
+makes it easy to use environment variables to configure the app as is
+now more popular than when Flask started.
+
+The prefix should ensure that the environment isn't polluted and the
+config isn't polluted by environment variables.
+
+Checklist:
+
+- [x] Add tests that demonstrate the correct behavior of the change. Tests should fail without the change.
+- [x] Add or update relevant docs, in the docs folder and in code.
+- [x] Add an entry in `CHANGES.rst` summarizing the change and linking to the issue.
+- [x] Add `.. versionchanged::` entries in any relevant code docs.
+- [x] Run `pre-commit` hooks and fix any issues.
+- [x] Run `pytest` and `tox`, no tests failed.",,error,LLMUnavailable: Gemini gemini-3.8-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.,
+live-20261211-212436,src/flask/config.py,126-126,gemini-3.6-flash,1,The prefix mechanism was designed to prevent environment variables from polluting the application's configuration namespace.,direct,commit:08a283af5efc pr:4479,"[commit:08a283af5efc] Allow loading of environment variables into the config: Allow loading of environment variables into the config
+
+This new method will pick out any environment variables with a certain
+prefix and place them into the config named without the prefix. This
+makes it easy to use environment variables to configure the app as is
+now more popular than when Flask started.
+
+The prefix should ensure that the environment isn't polluted and the
+config isn't polluted by environment variables.
+
+I've followed the dynaconf convention of trying to parse the
+environment variable and then falling back to the raw value if parsing
+fails.
+
++    def from_prefixed_env(
++        self,
++        prefix: str = ""FLASK_"",
++        *,
++        loads: t.Callable[[t.Union[str, bytes]], t.Any] = _json_loads,
++    ) -> bool:
++        """"""Updates the config from environment variables with the prefix.
++
++        Calling this method will result in every environment variable
++        starting with **prefix** being placed into the configuration
++        without the **prefix**. The prefix is configurable as an
++        argument. Note that this method updates the existing config.
++
++        For example if there is an environment variable
++        ``FLASK_SECRET_KEY`` with value ``secretly`` and the prefix is
++        ``FLASK_`` the config will contain the key ``SECRET_KEY`` with
++        the value ``secretly`` after calling this method.
++
++        The value of the environment variable will be passed to the
++        **loads** parameter before being placed into the config. By
++ …
+
+[pr:4479] Allow loading of environment variables into the config: This new method will pick out any environment variables with a certain
+prefix and place them into the config named without the prefix. This
+makes it easy to use environment variables to configure the app as is
+now more popular than when Flask started.
+
+The prefix should ensure that the environment isn't polluted and the
+config isn't polluted by environment variables.
+
+Checklist:
+
+- [x] Add tests that demonstrate the correct behavior of the change. Tests should fail without the change.
+- [x] Add or update relevant docs, in the docs folder and in code.
+- [x] Add an entry in `CHANGES.rst` summarizing the change and linking to the issue.
+- [x] Add `.. versionchanged::` entries in any relevant code docs.
+- [x] Run `pre-commit` hooks and fix any issues.
+- [x] Run `pytest` and `tox`, no tests failed.",,error,LLMUnavailable: Gemini gemini-3.8-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.,
+live-20261211-212436,src/flask/sessions.py,362-362,gemini-3.6-flash,0,"The line was touched in a commit fixing issue #4485 to ensure cookie attributes like HttpOnly (alongside existing parameters like domain, path, secure, and samesite) are correctly preserved when sending a deletion cookie for empty sessions.",direct,commit:b707bf443afe pr:4486 issue:4485,"[commit:b707bf443afe] Preserve HttpOnly flag when deleting session cookie: Preserve HttpOnly flag when deleting session cookie
+
+fixes #4485
+
++                    name,
++                    domain=domain,
++                    path=path,
++                    secure=secure,
++                    samesite=samesite,
++                    httponly=httponly,
+
+[pr:4486] Preserve HttpOnly flag when deleting session cookie: <!--
+Before opening a PR, open a ticket describing the issue or feature the
+PR will address. Follow the steps in CONTRIBUTING.rst.
+
+Replace this comment with a description of the change. Describe how it
+addresses the linked ticket.
+-->
+
+When the session modified such that it ends up empty, the session cookie is deleted by sending an expired cookie. This 'deletion cookie' is missing the HttpOnly flag. 
+
+
+- fixes #4485
+
+<!--
+Ensure each step in CONTRIBUTING.rst is complete by adding an ""x"" to
+each box below.
+
+If only docs were changed, these aren't relevant and can be removed.
+-->
+
+Checklist:
+
+- [ ] Add tests that demonstrate the correct behavior of the change. Tests should fail without the change.
+- [n/a] Add or update relevant docs, in the docs folder and in code.
+- [x] Add an entry in `CHANGES.rst` summarizing the change and linking to the issue.
+- [n/a] Add `.. versionchanged::` entries in any relevant code docs.
+- [x] Run `pre-commit` hooks and fix any issues.
+- [x] Run `pytest` and `tox`, no tests failed.
+
+[issue:4485] save_session does not preserve HttpOnly when deleting the cookie: When the session modified such that it ends up empty, the session cookie is deleted by sending an expired cookie. This 'deletion cookie' is missing the HttpOnly flag. The bug is [in the call to delete_cookie](https://github.com/pallets/flask/blob/b655a9db30d8e78d2fe1044d6301a432f214a16b/src/flask/sessions.py#L392), which is missing the httponly kwarg. 
+
+```
+from flask import Flask, session
+
+app = Flask(__name__)
+app.secret_key = ""whatever""
+app.config['SESSION_COOKIE_HTTPONLY'] = True # the default
+
+@app.route('/')
+def index():
+    session['foo'] = 1  # sets session.modified
+    session.pop('foo')  # afterwards, the session is empty again
+    return """"
+
+app.run()
+```
+
+expected behavior: the HttpOnly flag should be present on the 'deletion cookie'.
+
+Environment:
+
+- Python version: 3.10.2
+- Flask version: 2.0.3",gemini-3.8-flash,supported,"The cited commit, PR, and issue explicitly state that commit b707bf443afe fixed issue #4485 to preserve the HttpOnly flag (along with parameters like domain, path, secure, and samesite) when deleting an empty session cookie.",
+live-20261211-212436,src/flask/sessions.py,362-362,gemini-3.6-flash,1,The samesite and secure parameters were originally included in earlier changes when deleting session cookies to ensure the deletion cookie matches the attributes of the session cookie.,inferred,commit:22987b68173e,[commit:22987b68173e] include samesite and secure when removing session cookie (#3726): include samesite and secure when removing session cookie (#3726),gemini-3.8-flash,partial,"The commit title confirms that 'samesite and secure' were included when removing the session cookie in an earlier commit (#3726), but the excerpt does not explicitly state the rationale ('to ensure the deletion cookie matches the attributes of the session cookie'), though it is consistent with it.",
+live-20261211-212436,src/flask/json/provider.py,150-150,gemini-3.6-flash,0,The line was introduced when adding the `JSONProvider` base class and interface to allow customizing JSON behavior in Flask applications.,direct,commit:69f9845ef2da pr:4692,"[commit:69f9845ef2da] add json provider interface: add json provider interface
+
++from __future__ import annotations
++
++import dataclasses
++import decimal
++import json
++import typing as t
++import uuid
++import weakref
++from datetime import date
++
++from werkzeug.http import http_date
++
++from ..globals import request
++
++if t.TYPE_CHECKING:  # pragma: no cover
++    from ..app import Flask
++    from ..wrappers import Response
++
++
++class JSONProvider:
++    """"""A standard set of JSON operations for an application. Subclasses
++    of this can be used to customize JSON behavior or use different
++    JSON libraries.
++
++    To implement a provider for a specific library, subclass this base
++    class and implement at least :meth:`dumps` and :meth:`loads`. All
++    other methods have default implementations.
++
++    To use a different provider, either subclass ``Flask`` and set
++    :attr:`~flask.Flask.json_provider_class` to a provider class, or set
++    :attr:`app.json <flask.Flask.json>` to an instance of the class.
++
++    :param app: An application instance. This will be stored as a
++        :class:`weakref.proxy` on the :attr:`_app` attribute.
++
++    .. versionadded:: 2.2
++    """"""
++
++    def __init__(self, app: Flask) -> None:
++        self._app = weakref.proxy(app)
++
++    def dumps(self, obj: t.Any, **kwargs: t.Any) -> str:
++        """"""Serialize data as JSON.
++
++        :param obj: The data to serialize.
++        :param kwargs: May be passed to the underlying JSON library.
++        """"""
++        raise NotImplementedError
++
++    def dum …
+
+[pr:4692] add JSON provider interface: This adds the ability to fully customize the JSON implementation used by a Flask application. Using a different JSON implementation can greatly speed up API applications that need to work with JSON in most requests.
+
+`app.json` is an instance of `Flask.json_provider_class`. `flask.json.provider.JSONProvider` is the base class that defines `dumps`, `dump`, `loads`, `load`, and `response` methods, of which only `dumps` and `loads` need to be implemented.  For example, here's a provider for [orjson](https://github.com/ijl/orjson):
+
+```python
+from flask.json.provider import JSONProvider
+import orjson
+
+class OrJSONProvider(JSONProvider):
+    def dumps(self, obj, *, option=None, **kwargs):
+        if option is None:
+            option = orjson.OPT_APPEND_NEWLINE | orjson.OPT_NAIVE_UTC
+        
+        return orjson.dumps(obj, option=option).decode()
+
+    def loads(self, s, **kwargs):
+        return orjson.loads(s)
+
+# assign to an app instance
+app.json = OrJSONProvider(app)
+
+# or assign in a subclass
+class MyFlask(Flask):
+    json_provider_class = OrJSONProvider
+
+app = MyFlask(__name__)
+```
+
+The methods in `flask.json` call the methods on `app.json` if an app context is active, or fall back to the `json` library. `jsonify` calls `app.json.response`. The `|tojson` filter uses `app.json.dumps`. `Request.json` uses `app.json.loads` and `Response.json` uses `app.json.dumps`; the test client uses these as well.
+
+Customizing `json_encoder` or `json_decoder` o …",gemini-3.8-flash,supported,The commit and PR explicitly state that the changes add the `JSONProvider` interface and base class to allow customizing JSON behavior in Flask applications.,
+live-20261211-212436,src/flask/json/provider.py,150-150,gemini-3.6-flash,1,The commit message and pull request description do not explain why `sort_keys` defaults to `True` specifically on the provider.,direct,commit:69f9845ef2da pr:4692,"[commit:69f9845ef2da] add json provider interface: add json provider interface
+
++from __future__ import annotations
++
++import dataclasses
++import decimal
++import json
++import typing as t
++import uuid
++import weakref
++from datetime import date
++
++from werkzeug.http import http_date
++
++from ..globals import request
++
++if t.TYPE_CHECKING:  # pragma: no cover
++    from ..app import Flask
++    from ..wrappers import Response
++
++
++class JSONProvider:
++    """"""A standard set of JSON operations for an application. Subclasses
++    of this can be used to customize JSON behavior or use different
++    JSON libraries.
++
++    To implement a provider for a specific library, subclass this base
++    class and implement at least :meth:`dumps` and :meth:`loads`. All
++    other methods have default implementations.
++
++    To use a different provider, either subclass ``Flask`` and set
++    :attr:`~flask.Flask.json_provider_class` to a provider class, or set
++    :attr:`app.json <flask.Flask.json>` to an instance of the class.
++
++    :param app: An application instance. This will be stored as a
++        :class:`weakref.proxy` on the :attr:`_app` attribute.
++
++    .. versionadded:: 2.2
++    """"""
++
++    def __init__(self, app: Flask) -> None:
++        self._app = weakref.proxy(app)
++
++    def dumps(self, obj: t.Any, **kwargs: t.Any) -> str:
++        """"""Serialize data as JSON.
++
++        :param obj: The data to serialize.
++        :param kwargs: May be passed to the underlying JSON library.
++        """"""
++        raise NotImplementedError
++
++    def dum …
+
+[pr:4692] add JSON provider interface: This adds the ability to fully customize the JSON implementation used by a Flask application. Using a different JSON implementation can greatly speed up API applications that need to work with JSON in most requests.
+
+`app.json` is an instance of `Flask.json_provider_class`. `flask.json.provider.JSONProvider` is the base class that defines `dumps`, `dump`, `loads`, `load`, and `response` methods, of which only `dumps` and `loads` need to be implemented.  For example, here's a provider for [orjson](https://github.com/ijl/orjson):
+
+```python
+from flask.json.provider import JSONProvider
+import orjson
+
+class OrJSONProvider(JSONProvider):
+    def dumps(self, obj, *, option=None, **kwargs):
+        if option is None:
+            option = orjson.OPT_APPEND_NEWLINE | orjson.OPT_NAIVE_UTC
+        
+        return orjson.dumps(obj, option=option).decode()
+
+    def loads(self, s, **kwargs):
+        return orjson.loads(s)
+
+# assign to an app instance
+app.json = OrJSONProvider(app)
+
+# or assign in a subclass
+class MyFlask(Flask):
+    json_provider_class = OrJSONProvider
+
+app = MyFlask(__name__)
+```
+
+The methods in `flask.json` call the methods on `app.json` if an app context is active, or fall back to the `json` library. `jsonify` calls `app.json.response`. The `|tojson` filter uses `app.json.dumps`. `Request.json` uses `app.json.loads` and `Response.json` uses `app.json.dumps`; the test client uses these as well.
+
+Customizing `json_encoder` or `json_decoder` o …",gemini-3.8-flash,supported,The cited commit message and PR description contain no explanation or discussion of why `sort_keys` defaults to `True`.,
+live-20261211-212436,src/flask/cli.py,698-698,gemini-3.6-flash,0,The `load_dotenv` function signature and behavior were updated in commit:2c3160304278 (PR pr:5630) to establish a loading precedence of `os.environ` > `-e path` > `.env` > `.flaskenv`.,direct,commit:2c3160304278 pr:5630,"[commit:2c3160304278] update env file precedence: update env file precedence
+
++def load_dotenv(
++    path: str | os.PathLike[str] | None = None, load_defaults: bool = True
++) -> bool:
++    """"""Load ""dotenv"" files to set environment variables. A given path takes
++    precedence over ``.env``, which takes precedence over ``.flaskenv``. After
++    loading and combining these files, values are only set if the key is not
++    already set in ``os.environ``.
+
+[pr:5630] update env file precedence: Precedence is now `os.environ` > `-e path` > `.env` > `.flaskenv`; previously `-e path` was lowest precedence. `load_dotenv` now loads the default files in addition to the given path unless `load_defaults=False` is passed; previously only the given path or the defaults were loaded, not both. `ScriptInfo.load_dotenv_defaults` was added to track the setting between `FlaskGroup` and `_env_file_callback`. `_env_file_callback` only errors if a value was given for the option, so that it handles calling `load_dotenv` for all cases rather than loading defaults in `make_context`.
+
+fixes #5628",gemini-3.8-flash,supported,commit:2c3160304278 and pr:5630 explicitly show the updated signature of `load_dotenv` and state that the precedence is now `os.environ` > `-e path` > `.env` > `.flaskenv`.,
+live-20261211-212436,src/flask/cli.py,698-698,gemini-3.6-flash,1,"Issue issue:5628 highlighted that `-e path` files were loaded after `.env` and `.flaskenv`, which prevented custom files from overriding environment variables already set by default files.",direct,issue:5628,"[issue:5628] dotenv file arg should take precedence over default dotenv files: As pointed out in #5532, `-e file` is loaded after the default `.env` and `.flaskenv` files, which means it won't override env vars that are set by the defaults. It will be a little tricky to track during CLI startup, but I think it should be possible to fix this so that precedence is: `os.environ` > `-e path` > `.env` > `.flaskenv`.",gemini-3.8-flash,supported,"issue:5628 explicitly states that `-e file` was loaded after `.env` and `.flaskenv`, meaning it could not override environment variables set by default files.",
+live-20261211-212436,src/flask/cli.py,698-698,gemini-3.6-flash,2,PR pr:5630 added the `load_defaults` parameter to `load_dotenv` so that default files are loaded in addition to a custom path unless `load_defaults=False` is passed.,direct,pr:5630,"[pr:5630] update env file precedence: Precedence is now `os.environ` > `-e path` > `.env` > `.flaskenv`; previously `-e path` was lowest precedence. `load_dotenv` now loads the default files in addition to the given path unless `load_defaults=False` is passed; previously only the given path or the defaults were loaded, not both. `ScriptInfo.load_dotenv_defaults` was added to track the setting between `FlaskGroup` and `_env_file_callback`. `_env_file_callback` only errors if a value was given for the option, so that it handles calling `load_dotenv` for all cases rather than loading defaults in `make_context`.
+
+fixes #5628",gemini-3.8-flash,supported,pr:5630 states that `load_dotenv` now loads the default files in addition to the given path unless `load_defaults=False` is passed.,
+live-20261211-212436,src/flask/wrappers.py,55-55,gemini-3.6-flash,0,"The attribute was added to support setting request limits per-request, overriding the application context configuration or Werkzeug defaults when explicitly set.",direct,pr:5626,"[pr:5626] add config and docs for limits: Add setter to each property to set per-request limit. If that is set, use it regardless of app context. Otherwise, use the Werkzeug default out of app context, or Flask config in app context.
+
+fixes #5625",gemini-3.8-flash,supported,"PR #5626 explicitly states that a setter was added to set per-request limits, which are used regardless of app context (or falling back to Werkzeug defaults / Flask config if not set).",
+live-20261211-212436,src/flask/wrappers.py,55-55,gemini-3.6-flash,1,"Previously, only `max_content_length` was exposed as a global Flask configuration, preventing per-request customization alongside other Werkzeug form memory limits.",direct,issue:5625,"[issue:5625] extend config for Request form memory settings: Werkzeug provides three settings on `Request` to control form parsing: `max_content_length`, `max_form_memory_size`, and `max_form_parts`. Only `max_content_length` is exposed as a Flask config right now, and the way it's implemented means it can only be set for the whole application, not per-request. Fix all that. Document these in the security page as well as the config page.",gemini-3.8-flash,supported,"Issue #5625 explicitly states that only max_content_length was exposed as a Flask config previously and could only be set for the whole application rather than per-request, alongside mentioning Werkzeug's form memory settings.",
+live-20261211-212436,src/flask/templating.py,123-123,gemini-3.6-flash,0,The `_render` function signature was introduced to take `ctx: AppContext` as an explicit parameter alongside `template` and `context`.,direct,commit:6a64969009bf,"[commit:6a64969009bf] pass context through dispatch methods: pass context through dispatch methods
+
++def _render(ctx: AppContext, template: Template, context: dict[str, t.Any]) -> str:
++    app = ctx.app
++    app.update_template_context(ctx, context)",gemini-3.8-flash,supported,"commit:6a64969009bf explicitly defines `def _render(ctx: AppContext, template: Template, context: dict[str, t.Any]) -> str:`.",
+live-20261211-212436,src/flask/templating.py,123-123,gemini-3.6-flash,1,The change passes `AppContext` directly through internal dispatch methods instead of relying on context variables/proxies to improve dispatch performance (particularly for Quart/async views).,direct,pr:5818 issue:5815 pr:5229,"[pr:5818] pass context through dispatch methods: The current `AppContext` object is passed through the various request dispatch methods, rather than each method accessing the proxies. closes #5815 
+
+@pgjones first proposed this in #5229 as a way to speed up dispatch especially for Quart and async views. This PR applies to more methods, and also implements compatibility during a deprecation period.
+
+Dispatch methods now take `ctx: AppContext` as the first parameter. The following `Flask` methods were changed:
+
+- `update_template_context`
+- `handle_http_exception`
+- `handle_user_exception`
+- `handle_exception`
+- `log_exception`
+- `dispatch_request`
+- `full_dispatch_request`
+- `finalize_request`
+- `make_default_options_response`
+- `preprocess_request`
+- `process_response`
+- `do_teardown_request`
+- `do_teardown_appcontext`
+
+`url_for` and `make_response` were not changed, as it's much more likely that these are called from user code that only has access to the proxy.
+
+An `__init_subclass__` class method is added to detect old signatures on subclasses of `Flask`. The second parameter is inspected (first is self). If it is not annotated, it must be named `ctx`. If it is annotated, it must either be the string or class `AppContext`. If an old signature is detected, the method is wrapped to remove the argument when other `Flask` methods call it during dispatch. The base method is also wrapped to inject the argument so that `super().base_method` from the overridden method will continue to work.
+
+I did not appl …
+
+[issue:5815] pass context internally instead of using contextvars: Currently, there are a bunch of different methods on the `Flask` class that run to dispatch each request. Many of these access `request` and other context proxies. We should update them to pass the `AppContext` everywhere instead. This is more convenient after #5812 with only one context object instead of two. As @pgjones pointed out in #5229, not having to access the contextvar is a significant speedup to ASGI Quart, although it doesn't appear to affect WSGI Flask as much. Perhaps if we were serving with greenlets and so contexts were switching more, it would be more noticeable in Flask too.
+
+The obvious problem is that it is a breaking change to the signatures of all these methods. I'm unsure how many methods are affected, but I'm also unsure how many projects are even subclassing `Flask` to override any of the methods. The fact that the methods are public seems unintentional, compared to the much more common ways of configuring and customizing an app.
+
+We could continue to support both signatures, showing a deprecation warning for the old one, by adding some detection to `Flask.__init__`. This would add some amount of time during app setup, but wouldn't affect runtime performance of the app.
+
+---
+
+Another idea I had for the future was to have `@route` and other decorators inspect the signature of the decorated function, to allow injecting `request`, `app`, etc. if users would rather use that pattern than import the proxies. Having the request object directly available in a …
+
+[pr:5229] Pass the request ctx rather than use the globals in the app: The globals have a performance penalty which can be justified for the convinience in user code. In the app however the ctx can easily be passed through the method calls thereby reducing the performance penalty.
+
+This may affect extensions if they have subclassed the app and overridden these methods.
+
+Checklist:
+
+- [x] Add tests that demonstrate the correct behavior of the change. Tests should fail without the change.
+- [x] Add or update relevant docs, in the docs folder and in code.
+- [x] Add an entry in `CHANGES.rst` summarizing the change and linking to the issue.
+- [x] Add `.. versionchanged::` entries in any relevant code docs.
+- [x] Run `pre-commit` hooks and fix any issues.
+- [x] Run `pytest` and `tox`, no tests failed.",gemini-3.8-flash,supported,"pr:5818 and issue:5815 explicitly state that `AppContext` is passed through request dispatch methods rather than accessing proxies/contextvars in order to speed up dispatch performance, particularly for Quart and async views.",
+live-20261211-212436,src/flask/testing.py,136-136,gemini-3.6-flash,0,The `session_transaction` method was implemented to allow quick session modifications in test environments.,direct,commit:a5da2c98f3ed,[commit:a5da2c98f3ed] Implemented flask.testing.TestClient.session_transaction for quick session modifications in test environments.: Implemented flask.testing.TestClient.session_transaction for quick session modifications in test environments.,gemini-3.8-flash,supported,The cited commit message explicitly states: 'Implemented flask.testing.TestClient.session_transaction for quick session modifications in test environments.',
+live-20261211-212436,src/flask/testing.py,136-136,gemini-3.6-flash,1,The type hints for `session_transaction` were added to make it easier for users to correctly use Flask.,direct,commit:77237093da25,"[commit:77237093da25] Add initial type hints: Add initial type hints
+
+This should make it easier for users to correctly use Flask. The hints
+are from Quart.
+
++    def session_transaction(
++        self, *args: t.Any, **kwargs: t.Any
++    ) -> t.Generator[SessionMixin, None, None]:",gemini-3.8-flash,supported,"The cited commit message states 'Add initial type hints' and 'This should make it easier for users to correctly use Flask', introducing the type annotations on session_transaction.",
+live-20261211-212436,src/flask/debughelpers.py,23-23,gemini-3.6-flash,0,The `DebugFilesKeyError` class was introduced to provide a better error message than a generic `KeyError` or `BadRequest` when accessing missing files in `request.files` during debugging.,direct,commit:2e022cb2727c,"[commit:2e022cb2727c] Added debughelpers.  Flask will now tell you if you forget enctype: Added debughelpers.  Flask will now tell you if you forget enctype
+
++# -*- coding: utf-8 -*-
++""""""
++    flask.debughelpers
++    ~~~~~~~~~~~~~~~~~~
++
++    Various helpers to make the development experience better.
++
++    :copyright: (c) 2011 by Armin Ronacher.
++    :license: BSD, see LICENSE for more details.
++""""""
++
++
++class DebugFilesKeyError(KeyError, AssertionError):
++    """"""Raised from request.files during debugging.  The idea is that it can
++    provide a better error message than just a generic KeyError/BadRequest.
++    """"""
++
++    def __init__(self, request, key):
++        form_matches = request.form.getlist(key)
++        buf = ['You tried to access the file ""%s"" in the request.files '
++               'dictionary but it does not exist.  The mimetype for the request '
++               'is ""%s"" instead of ""multipart/form-data"" which means that no '
++               'files were transmitted.  To fix this error you most likely have '
++               'to provide enctype=""multipart/form-data"" in your form.' %
++               (key, request.mimetype)]
++        if form_matches:
++            buf.append('\n\nThe browser instead most likely submitted the '
++                       'filenames in the form.  This was submitted: %s' %
++                       ', '.join('""%s""' % x for x in form_matches))
++        self.msg = ''.join(buf)
++
++    def __str__(self):
++        return self.msg
++
++
++def make_enctype_error_multidict(request):
++    """"""Since Flask 0.8 we're monkeypatching the files objec …",,error,LLMUnavailable: Gemini gemini-3.8-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.,
+live-20261211-212436,src/flask/debughelpers.py,23-23,gemini-3.6-flash,1,"The commit and class docstring specifically aim to notify developers when an error is likely caused by forgetting to set `enctype=""multipart/form-data""` on their form.",direct,commit:2e022cb2727c,"[commit:2e022cb2727c] Added debughelpers.  Flask will now tell you if you forget enctype: Added debughelpers.  Flask will now tell you if you forget enctype
+
++# -*- coding: utf-8 -*-
++""""""
++    flask.debughelpers
++    ~~~~~~~~~~~~~~~~~~
++
++    Various helpers to make the development experience better.
++
++    :copyright: (c) 2011 by Armin Ronacher.
++    :license: BSD, see LICENSE for more details.
++""""""
++
++
++class DebugFilesKeyError(KeyError, AssertionError):
++    """"""Raised from request.files during debugging.  The idea is that it can
++    provide a better error message than just a generic KeyError/BadRequest.
++    """"""
++
++    def __init__(self, request, key):
++        form_matches = request.form.getlist(key)
++        buf = ['You tried to access the file ""%s"" in the request.files '
++               'dictionary but it does not exist.  The mimetype for the request '
++               'is ""%s"" instead of ""multipart/form-data"" which means that no '
++               'files were transmitted.  To fix this error you most likely have '
++               'to provide enctype=""multipart/form-data"" in your form.' %
++               (key, request.mimetype)]
++        if form_matches:
++            buf.append('\n\nThe browser instead most likely submitted the '
++                       'filenames in the form.  This was submitted: %s' %
++                       ', '.join('""%s""' % x for x in form_matches))
++        self.msg = ''.join(buf)
++
++    def __str__(self):
++        return self.msg
++
++
++def make_enctype_error_multidict(request):
++    """"""Since Flask 0.8 we're monkeypatching the files objec …",,error,LLMUnavailable: Gemini gemini-3.8-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.,
+live-20261211-212436,src/flask/app.py,880-880,gemini-3.6-flash,0,"Initial type hints were added to Flask, including the signature for `handle_user_exception`, to make it easier for users to correctly use Flask.",direct,commit:77237093da25,"[commit:77237093da25] Add initial type hints: Add initial type hints
+
+This should make it easier for users to correctly use Flask. The hints
+are from Quart.
+
++    def handle_user_exception(
++        self, e: Exception
++    ) -> t.Union[HTTPException, ResponseReturnValue]:",,error,LLMTimeout: Gemini request timed out after 60s (DEADLINE_EXCEEDED; limit: 60s),
+live-20261211-212436,src/flask/app.py,880-880,gemini-3.6-flash,1,The type hints added in this change were sourced from Quart.,direct,commit:77237093da25,"[commit:77237093da25] Add initial type hints: Add initial type hints
+
+This should make it easier for users to correctly use Flask. The hints
+are from Quart.
+
++    def handle_user_exception(
++        self, e: Exception
++    ) -> t.Union[HTTPException, ResponseReturnValue]:",,error,LLMTimeout: Gemini request timed out after 60s (DEADLINE_EXCEEDED; limit: 60s),
+live-20261211-212641,src/flask/sansio/app.py,639-639,gemini-3.6-flash,0,The check was introduced so that view functions could disable or force-enable Flask's automatic OPTIONS handling.,direct,commit:3b31df81aecc,"[commit:3b31df81aecc] View functions can opt out of the default OPTIONS implementation: View functions can opt out of the default OPTIONS implementation
+
++
++        # starting with Flask 0.8 the view_func object can disable and
++        # force-enable the automatic options handling.
++        provide_automatic_options = getattr(view_func,
++            'provide_automatic_options', None)
++
++        if provide_automatic_options is None:
++            if 'OPTIONS' not in methods:
++                methods = tuple(methods) + ('OPTIONS',)
++                provide_automatic_options = True
++            else:
++                provide_automatic_options = False",,error,LLMUnavailable: Gemini gemini-3.8-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.,
+live-20261211-212641,src/flask/sansio/app.py,639-639,gemini-3.6-flash,1,The implementation block was later adjusted to fix how the provide_automatic_options override was evaluated when registering routes.,direct,commit:e82db2ca3a22 pr:5917,"[commit:e82db2ca3a22] fix provide_automatic_options override: fix provide_automatic_options override
+
+[pr:5917] fix provide_automatic_options override: `OPTIONS` is added correctly whenever `provide_automatic_options` is set. Previously, it was only added if the argument was not passed and was not set as an attribute; it could only be disabled, not enabled.
+
+Also cleans up the tests about options. Fixes some other tests that were inadvertently adding duplicate routes.
+
+fixes #5916",,error,LLMUnavailable: Gemini gemini-3.8-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.,
+live-20261211-212641,src/flask/cli.py,698-698,gemini-3.6-flash,0,"Issue #5628 reported that custom env file arguments (`-e file`) did not take precedence over default `.env` and `.flaskenv` files, requiring an update to env file loading precedence.",direct,issue:5628,"[issue:5628] dotenv file arg should take precedence over default dotenv files: As pointed out in #5532, `-e file` is loaded after the default `.env` and `.flaskenv` files, which means it won't override env vars that are set by the defaults. It will be a little tricky to track during CLI startup, but I think it should be possible to fix this so that precedence is: `os.environ` > `-e path` > `.env` > `.flaskenv`.",gemini-3.8-flash,supported,"Issue #5628 states that `-e file` was loaded after default `.env` and `.flaskenv` files and did not override them, proposing to update precedence so `-e path` takes precedence over `.env` and `.flaskenv`.",
+live-20261211-212641,src/flask/cli.py,698-698,gemini-3.6-flash,1,"Pull request #5630 updated `load_dotenv` to accept `load_defaults: bool = True` so that default files are loaded in addition to the specified path unless `load_defaults=False` is explicitly set, establishing the precedence `os.environ` > `-e path` > `.env` > `.flaskenv`.",direct,pr:5630 commit:2c3160304278,"[pr:5630] update env file precedence: Precedence is now `os.environ` > `-e path` > `.env` > `.flaskenv`; previously `-e path` was lowest precedence. `load_dotenv` now loads the default files in addition to the given path unless `load_defaults=False` is passed; previously only the given path or the defaults were loaded, not both. `ScriptInfo.load_dotenv_defaults` was added to track the setting between `FlaskGroup` and `_env_file_callback`. `_env_file_callback` only errors if a value was given for the option, so that it handles calling `load_dotenv` for all cases rather than loading defaults in `make_context`.
+
+fixes #5628
+
+[commit:2c3160304278] update env file precedence: update env file precedence
+
++def load_dotenv(
++    path: str | os.PathLike[str] | None = None, load_defaults: bool = True
++) -> bool:
++    """"""Load ""dotenv"" files to set environment variables. A given path takes
++    precedence over ``.env``, which takes precedence over ``.flaskenv``. After
++    loading and combining these files, values are only set if the key is not
++    already set in ``os.environ``.",gemini-3.8-flash,supported,"PR #5630 description and commit 2c3160304278 show `load_dotenv` was updated with `load_defaults: bool = True` to load default files in addition to the given path unless `load_defaults=False` is passed, establishing `os.environ` > `-e path` > `.env` > `.flaskenv` precedence.",
+live-20261211-212641,src/flask/debughelpers.py,23-23,gemini-3.6-flash,0,The commit adds `debughelpers` so Flask can alert developers when they forget to specify `enctype` on HTML forms.,direct,commit:2e022cb2727c,"[commit:2e022cb2727c] Added debughelpers.  Flask will now tell you if you forget enctype: Added debughelpers.  Flask will now tell you if you forget enctype
+
++# -*- coding: utf-8 -*-
++""""""
++    flask.debughelpers
++    ~~~~~~~~~~~~~~~~~~
++
++    Various helpers to make the development experience better.
++
++    :copyright: (c) 2011 by Armin Ronacher.
++    :license: BSD, see LICENSE for more details.
++""""""
++
++
++class DebugFilesKeyError(KeyError, AssertionError):
++    """"""Raised from request.files during debugging.  The idea is that it can
++    provide a better error message than just a generic KeyError/BadRequest.
++    """"""
++
++    def __init__(self, request, key):
++        form_matches = request.form.getlist(key)
++        buf = ['You tried to access the file ""%s"" in the request.files '
++               'dictionary but it does not exist.  The mimetype for the request '
++               'is ""%s"" instead of ""multipart/form-data"" which means that no '
++               'files were transmitted.  To fix this error you most likely have '
++               'to provide enctype=""multipart/form-data"" in your form.' %
++               (key, request.mimetype)]
++        if form_matches:
++            buf.append('\n\nThe browser instead most likely submitted the '
++                       'filenames in the form.  This was submitted: %s' %
++                       ', '.join('""%s""' % x for x in form_matches))
++        self.msg = ''.join(buf)
++
++    def __str__(self):
++        return self.msg
++
++
++def make_enctype_error_multidict(request):
++    """"""Since Flask 0.8 we're monkeypatching the files objec …",,error,LLMUnavailable: Gemini gemini-3.8-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.,
+live-20261211-212641,src/flask/debughelpers.py,23-23,gemini-3.6-flash,1,`DebugFilesKeyError` is raised from `request.files` during debugging to give a better error message than a generic KeyError or BadRequest.,direct,commit:2e022cb2727c,"[commit:2e022cb2727c] Added debughelpers.  Flask will now tell you if you forget enctype: Added debughelpers.  Flask will now tell you if you forget enctype
+
++# -*- coding: utf-8 -*-
++""""""
++    flask.debughelpers
++    ~~~~~~~~~~~~~~~~~~
++
++    Various helpers to make the development experience better.
++
++    :copyright: (c) 2011 by Armin Ronacher.
++    :license: BSD, see LICENSE for more details.
++""""""
++
++
++class DebugFilesKeyError(KeyError, AssertionError):
++    """"""Raised from request.files during debugging.  The idea is that it can
++    provide a better error message than just a generic KeyError/BadRequest.
++    """"""
++
++    def __init__(self, request, key):
++        form_matches = request.form.getlist(key)
++        buf = ['You tried to access the file ""%s"" in the request.files '
++               'dictionary but it does not exist.  The mimetype for the request '
++               'is ""%s"" instead of ""multipart/form-data"" which means that no '
++               'files were transmitted.  To fix this error you most likely have '
++               'to provide enctype=""multipart/form-data"" in your form.' %
++               (key, request.mimetype)]
++        if form_matches:
++            buf.append('\n\nThe browser instead most likely submitted the '
++                       'filenames in the form.  This was submitted: %s' %
++                       ', '.join('""%s""' % x for x in form_matches))
++        self.msg = ''.join(buf)
++
++    def __str__(self):
++        return self.msg
++
++
++def make_enctype_error_multidict(request):
++    """"""Since Flask 0.8 we're monkeypatching the files objec …",,error,LLMUnavailable: Gemini gemini-3.8-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.,

@@ -1,0 +1,1953 @@
+{
+  "created_at": "20261211-212436",
+  "repo": "https://github.com/pallets/flask",
+  "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+  "max_rpm": 10.0,
+  "use_agent": true,
+  "lines_file": "..\\eval\\live\\flask_lines.txt",
+  "versions": {
+    "provider": "gemini",
+    "model": "gemini-3.6-flash",
+    "verifier_model": "gemini-3.5-flash-lite",
+    "judge_model": "gemini-3.6-flash",
+    "free_tier": true,
+    "thinking": {
+      "agent": "low",
+      "synthesis": "low",
+      "verifier": "minimal",
+      "judge": "medium"
+    },
+    "fallbacks": [
+      "gemini-3.6-flash",
+      "gemini-3.5-flash-lite"
+    ]
+  },
+  "summary": {
+    "lines": 15,
+    "cited_answers": 13,
+    "abstained": 2,
+    "evidence_only": 2,
+    "errors": 0,
+    "cited_rate": 0.8666666666666667,
+    "model_failure_rate": 0.13333333333333333,
+    "fallback_rate": 0.0,
+    "fallbacks": [],
+    "answered_by": {
+      "gemini-3.6-flash": 13
+    },
+    "under_45s": 11,
+    "under_60s": 13,
+    "latency_p50_s": 19.9964,
+    "latency_p95_s": 45.9103,
+    "stage_p50_ms": {
+      "origin": 692.8,
+      "github": 999.9,
+      "agent": 15972.3,
+      "synthesize": 16046.1,
+      "verify": 1115.4
+    },
+    "agent_stops": {
+      "error: Gemini API error 400 INVALID_ARGUMENT: Manually set deadline 4s is too short. Minimum allowed deadline is 10s.": 1,
+      "time_budget": 1,
+      "no agent": 10,
+      "done": 1,
+      "error: Gemini daily quota used up; it resets at midnight Pacific time (rerun the benchmark with --resume then)": 2
+    },
+    "tokens": {
+      "input": 62029,
+      "output": 6948,
+      "thinking": 1162,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "model_calls": 36,
+    "cost_usd_total": 0.062315,
+    "cost_per_line_usd": 0.004154333333333333,
+    "github_requests": 57,
+    "agent_runs": 5,
+    "agent_tool_calls": 9,
+    "claims_final": 27,
+    "claims_removed": 0,
+    "full_answers": 13
+  },
+  "records": [
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-11T21:19:31+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/sansio/app.py",
+      "lines": [
+        639,
+        639
+      ],
+      "question": "Why does this code exist?",
+      "mode": "full",
+      "abstained": true,
+      "origin_sha": "3b31df81aeccb889810b4b49ce6e608e67ebeeea",
+      "total_ms": 45910.3,
+      "stage_ms": {
+        "origin": 1869.5,
+        "github": 1050.5,
+        "agent": 30329.7,
+        "synthesize": 10733.9,
+        "verify": 1860.5
+      },
+      "github_lookups": 3,
+      "github_requests": 3,
+      "cache_hits": 2,
+      "used_agent_loop": true,
+      "gap_kinds": [
+        "no_pr"
+      ],
+      "agent_tool_calls": 5,
+      "agent_stop": "error: Gemini API error 400 INVALID_ARGUMENT: Manually set deadline 4s is too short. Minimum allowed deadline is 10s.",
+      "answered_by": "gemini-3.6-flash",
+      "fallbacks": [],
+      "claims_drafted": 2,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 2,
+      "evidence_items": 22,
+      "model_calls": 7,
+      "tokens": {
+        "input": 14861,
+        "output": 963,
+        "thinking": 356,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.014225,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "medium",
+        "evidence_completeness": "low",
+        "historical_consistency": "medium"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Origin undocumented (2011); current placement explained by PR #5917",
+      "summary": "This code was introduced to allow view functions to opt out of or force-enable Flask's default automatic OPTIONS HTTP method handling starting in Flask 0.8. The block was later re-indented and refactored during fixes to automatic OPTIONS override behavior. However, the origin commit contains only a subject line and lacks detailed recorded motivation.",
+      "cited": true,
+      "limitations": [
+        "No documented rationale for this change was found in git or GitHub.",
+        "No pull request is linked to the origin commit commit:3b31df81aecc ('View functions can opt out of the default OPTIONS implementation'), and its message is only a subject line. Look for the discussion behind it: references in its message, related commits around 2011-07-14, or issues that mention it.",
+        "No pull request found for the origin commit, so its own rationale is only in its commit message; the block-change PR explains why the line sits in its current block",
+        "Gap-filling stopped early: error: Gemini API error 400 INVALID_ARGUMENT: Manually set deadline 4s is too short. Minimum allowed deadline is 10s."
+      ],
+      "error": "",
+      "use_agent": true,
+      "claims": [
+        {
+          "text": "The line checking if `provide_automatic_options is None` was introduced so view functions could opt out of or enable Flask's default automatic OPTIONS handling.",
+          "source_ids": [
+            "commit:3b31df81aecc"
+          ],
+          "support": "direct"
+        },
+        {
+          "text": " The check was restructured in subsequent maintenance when fixing `provide_automatic_options` overrides and route handling.",
+          "source_ids": [
+            "commit:e82db2ca3a22",
+            "pr:5917"
+          ],
+          "support": "direct"
+        }
+      ],
+      "removed_claims": [],
+      "cited_evidence": [
+        {
+          "id": "commit:3b31df81aecc",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "introduced_by",
+          "title": "View functions can opt out of the default OPTIONS implementation",
+          "excerpt": "View functions can opt out of the default OPTIONS implementation\n\n+\n+        # starting with Flask 0.8 the view_func object can disable and\n+        # force-enable the automatic options handling.\n+        provide_automatic_options = getattr(view_func,\n+            'provide_automatic_options', None)\n+\n+        if provide_automatic_options is None:\n+            if 'OPTIONS' not in methods:\n+                methods = tuple(methods) + ('OPTIONS',)\n+                provide_automatic_options = True\n+            else:\n+                provide_automatic_options = False",
+          "url": "https://github.com/pallets/flask/commit/3b31df81aeccb889810b4b49ce6e608e67ebeeea",
+          "author": "Armin Ronacher",
+          "date": "2011-07-14",
+          "provenance": "git"
+        },
+        {
+          "id": "commit:e82db2ca3a22",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "restructured_by",
+          "title": "fix provide_automatic_options override",
+          "excerpt": "fix provide_automatic_options override",
+          "url": "https://github.com/pallets/flask/commit/e82db2ca3a22c9614c1987392c9cfaa8c6ce99ad",
+          "author": "David Lord",
+          "date": "2026-02-12",
+          "provenance": "git"
+        },
+        {
+          "id": "pr:5917",
+          "kind": "pull_request",
+          "tier": 2,
+          "relation": "restructured_in",
+          "title": "fix provide_automatic_options override",
+          "excerpt": "`OPTIONS` is added correctly whenever `provide_automatic_options` is set. Previously, it was only added if the argument was not passed and was not set as an attribute; it could only be disabled, not enabled.\r\n\r\nAlso cleans up the tests about options. Fixes some other tests that were inadvertently adding duplicate routes.\r\n\r\nfixes #5916",
+          "url": "https://github.com/pallets/flask/pull/5917",
+          "author": "davidism",
+          "date": "2026-02-12",
+          "provenance": "github"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-11T21:20:26+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/app.py",
+      "lines": [
+        1092,
+        1092
+      ],
+      "question": "Why does this code exist?",
+      "mode": "full",
+      "abstained": false,
+      "origin_sha": "6a64969009bf1898bd302e6a9633f71942523f7f",
+      "total_ms": 55037.6,
+      "stage_ms": {
+        "origin": 1180.3,
+        "github": 1160.6,
+        "agent": 29887.1,
+        "synthesize": 21627.6,
+        "verify": 1115.4
+      },
+      "github_lookups": 7,
+      "github_requests": 7,
+      "cache_hits": 6,
+      "used_agent_loop": true,
+      "gap_kinds": [
+        "reference"
+      ],
+      "agent_tool_calls": 1,
+      "agent_stop": "time_budget",
+      "answered_by": "gemini-3.6-flash",
+      "fallbacks": [],
+      "claims_drafted": 2,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 2,
+      "evidence_items": 8,
+      "model_calls": 3,
+      "tokens": {
+        "input": 6188,
+        "output": 507,
+        "thinking": 57,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.005267,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "high",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Documented rationale",
+      "summary": "The `ctx: AppContext` parameter was added to `make_default_options_response` to pass the application context directly through internal dispatch methods instead of relying on context variables or global proxies. This change reduces the performance overhead of context variable lookups during request dispatch, particularly benefiting async frameworks like Quart.",
+      "cited": true,
+      "limitations": [
+        "issue:5815 mentions #5812, which has not been looked at.",
+        "Gap-filling was stopped at its 30s time budget (1 tool call), so some gaps were not looked into."
+      ],
+      "error": "",
+      "use_agent": true,
+      "claims": [
+        {
+          "text": "The signature of `make_default_options_response` was updated to accept `ctx: AppContext` so that request dispatch methods pass the context object directly rather than accessing global context proxies.",
+          "source_ids": [
+            "commit:6a64969009bf",
+            "pr:5818",
+            "issue:5815"
+          ],
+          "support": "direct"
+        },
+        {
+          "text": "Passing the context directly avoids the performance penalty of context variable lookups during request dispatch, especially for Quart and async views.",
+          "source_ids": [
+            "pr:5818",
+            "issue:5815",
+            "pr:5229"
+          ],
+          "support": "direct"
+        }
+      ],
+      "removed_claims": [],
+      "cited_evidence": [
+        {
+          "id": "commit:6a64969009bf",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "introduced_by",
+          "title": "pass context through dispatch methods",
+          "excerpt": "pass context through dispatch methods\n\n+    def make_default_options_response(self, ctx: AppContext) -> Response:",
+          "url": "https://github.com/pallets/flask/commit/6a64969009bf1898bd302e6a9633f71942523f7f",
+          "author": "David Lord",
+          "date": "2025-09-19",
+          "provenance": "git"
+        },
+        {
+          "id": "pr:5818",
+          "kind": "pull_request",
+          "tier": 2,
+          "relation": "introduced_in",
+          "title": "pass context through dispatch methods",
+          "excerpt": "The current `AppContext` object is passed through the various request dispatch methods, rather than each method accessing the proxies. closes #5815 \r\n\r\n@pgjones first proposed this in #5229 as a way to speed up dispatch especially for Quart and async views. This PR applies to more methods, and also implements compatibility during a deprecation period.\r\n\r\nDispatch methods now take `ctx: AppContext` as the first parameter. The following `Flask` methods were changed:\r\n\r\n- `update_template_context`\r\n- `handle_http_exception`\r\n- `handle_user_exception`\r\n- `handle_exception`\r\n- `log_exception`\r\n- `dispatch_request`\r\n- `full_dispatch_request`\r\n- `finalize_request`\r\n- `make_default_options_response`\r\n- `preprocess_request`\r\n- `process_response`\r\n- `do_teardown_request`\r\n- `do_teardown_appcontext`\r\n\r\n`url_for` and `make_response` were not changed, as it's much more likely that these are called from user code that only has access to the proxy.\r\n\r\nAn `__init_subclass__` class method is added to detect old signatures on subclasses of `Flask`. The second parameter is inspected (first is self). If it is not annotated, it must be named `ctx`. If it is annotated, it must either be the string or class `AppContext`. If an old signature is detected, the method is wrapped to remove the argument when other `Flask` methods call it during dispatch. The base method is also wrapped to inject the argument so that `super().base_method` from the overridden method will continue to work.\r\n\r\nI did not appl \u2026",
+          "url": "https://github.com/pallets/flask/pull/5818",
+          "author": "davidism",
+          "date": "2025-11-17",
+          "provenance": "github"
+        },
+        {
+          "id": "issue:5815",
+          "kind": "issue",
+          "tier": 2,
+          "relation": "closes",
+          "title": "pass context internally instead of using contextvars",
+          "excerpt": "Currently, there are a bunch of different methods on the `Flask` class that run to dispatch each request. Many of these access `request` and other context proxies. We should update them to pass the `AppContext` everywhere instead. This is more convenient after #5812 with only one context object instead of two. As @pgjones pointed out in #5229, not having to access the contextvar is a significant speedup to ASGI Quart, although it doesn't appear to affect WSGI Flask as much. Perhaps if we were serving with greenlets and so contexts were switching more, it would be more noticeable in Flask too.\n\nThe obvious problem is that it is a breaking change to the signatures of all these methods. I'm unsure how many methods are affected, but I'm also unsure how many projects are even subclassing `Flask` to override any of the methods. The fact that the methods are public seems unintentional, compared to the much more common ways of configuring and customizing an app.\n\nWe could continue to support both signatures, showing a deprecation warning for the old one, by adding some detection to `Flask.__init__`. This would add some amount of time during app setup, but wouldn't affect runtime performance of the app.\n\n---\n\nAnother idea I had for the future was to have `@route` and other decorators inspect the signature of the decorated function, to allow injecting `request`, `app`, etc. if users would rather use that pattern than import the proxies. Having the request object directly available in a \u2026",
+          "url": "https://github.com/pallets/flask/issues/5815",
+          "author": "davidism",
+          "date": "2025-09-13",
+          "provenance": "github"
+        },
+        {
+          "id": "pr:5229",
+          "kind": "pull_request",
+          "tier": 2,
+          "relation": "mentions",
+          "title": "Pass the request ctx rather than use the globals in the app",
+          "excerpt": "The globals have a performance penalty which can be justified for the convinience in user code. In the app however the ctx can easily be passed through the method calls thereby reducing the performance penalty.\r\n\r\nThis may affect extensions if they have subclassed the app and overridden these methods.\r\n\r\nChecklist:\r\n\r\n- [x] Add tests that demonstrate the correct behavior of the change. Tests should fail without the change.\r\n- [x] Add or update relevant docs, in the docs folder and in code.\r\n- [x] Add an entry in `CHANGES.rst` summarizing the change and linking to the issue.\r\n- [x] Add `.. versionchanged::` entries in any relevant code docs.\r\n- [x] Run `pre-commit` hooks and fix any issues.\r\n- [x] Run `pytest` and `tox`, no tests failed.",
+          "url": "https://github.com/pallets/flask/pull/5229",
+          "author": "pgjones",
+          "date": "2023-08-20",
+          "provenance": "github"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-11T21:20:45+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/helpers.py",
+      "lines": [
+        543,
+        543
+      ],
+      "question": "Why does this code exist?",
+      "mode": "full",
+      "abstained": false,
+      "origin_sha": "fc82dd50e39700b14799df17578e2497b8f0248c",
+      "total_ms": 19676.2,
+      "stage_ms": {
+        "origin": 706.3,
+        "github": 1121.0,
+        "synthesize": 16897.6,
+        "verify": 886.5
+      },
+      "github_lookups": 3,
+      "github_requests": 3,
+      "cache_hits": 2,
+      "used_agent_loop": false,
+      "gap_kinds": [],
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "gemini-3.6-flash",
+      "fallbacks": [],
+      "claims_drafted": 1,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 1,
+      "evidence_items": 10,
+      "model_calls": 2,
+      "tokens": {
+        "input": 2377,
+        "output": 297,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.002527,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "high",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Documented rationale",
+      "summary": "The `send_from_directory` function signature was updated to re-add the `filename` parameter alongside a deprecation warning. This allows the parameter to be temporarily supported before being removed in version 2.1.0.",
+      "cited": true,
+      "limitations": [
+        "The provided evidence does not detail when or why `filename` was originally removed prior to being re-added."
+      ],
+      "error": "",
+      "use_agent": true,
+      "claims": [
+        {
+          "text": " had the `filename` parameter re-added with a deprecation warning in PR #4019 so it could be safely removed in version 2.1.0.",
+          "source_ids": [
+            "pr:4019",
+            "commit:fc82dd50e397"
+          ],
+          "support": "direct"
+        }
+      ],
+      "removed_claims": [],
+      "cited_evidence": [
+        {
+          "id": "commit:fc82dd50e397",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "introduced_by",
+          "title": "Re-add filename param for send_from_directory",
+          "excerpt": "Re-add filename param for send_from_directory\n\nAdd a deprecation warning for the old name\n\n+def send_from_directory(\n+    directory: str, path: str, filename: t.Optional[str] = None, **kwargs: t.Any\n+) -> \"Response\":",
+          "url": "https://github.com/pallets/flask/commit/fc82dd50e39700b14799df17578e2497b8f0248c",
+          "author": "Grey Li",
+          "date": "2021-05-12",
+          "provenance": "git"
+        },
+        {
+          "id": "pr:4019",
+          "kind": "pull_request",
+          "tier": 2,
+          "relation": "introduced_in",
+          "title": "Re-add filename parameter for send_from_directory",
+          "excerpt": "Re-add the `filename` parameter with a deprecation warning, then we can remove it in 2.1.0.",
+          "url": "https://github.com/pallets/flask/pull/4019",
+          "author": "greyli",
+          "date": "2021-05-12",
+          "provenance": "github"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-11T21:21:05+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/ctx.py",
+      "lines": [
+        498,
+        498
+      ],
+      "question": "Why does this code exist?",
+      "mode": "full",
+      "abstained": false,
+      "origin_sha": "c2705ffd9ce1dc8476cb29eaf5ff5d4c719852d9",
+      "total_ms": 19778.4,
+      "stage_ms": {
+        "origin": 825.0,
+        "github": 1615.1,
+        "synthesize": 16200.5,
+        "verify": 1075.8
+      },
+      "github_lookups": 6,
+      "github_requests": 6,
+      "cache_hits": 4,
+      "used_agent_loop": false,
+      "gap_kinds": [],
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "gemini-3.6-flash",
+      "fallbacks": [],
+      "claims_drafted": 3,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 3,
+      "evidence_items": 13,
+      "model_calls": 2,
+      "tokens": {
+        "input": 4820,
+        "output": 507,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.004382,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "high",
+        "historical_consistency": "medium"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Documented rationale",
+      "summary": "Line 498 resets the context variable (`_cv_app`) when popping a Flask execution context. This logic was added during a refactor that merged the separate application and request contexts into a single context, simplifying context tracking down to recording and restoring previous context variable values.",
+      "cited": true,
+      "limitations": [],
+      "error": "",
+      "use_agent": true,
+      "claims": [
+        {
+          "text": "The line `_cv_app.reset(self._cv_token)` resets the context variable when popping the context as part of merging `RequestContext` into `AppContext`.",
+          "source_ids": [
+            "commit:c2705ffd9ce1",
+            "pr:5812"
+          ],
+          "support": "direct"
+        },
+        {
+          "text": "Merging the app and request contexts simplified context management down to recording the previous value of the context variable to restore on pop.",
+          "source_ids": [
+            "pr:5812",
+            "issue:5639"
+          ],
+          "support": "direct"
+        },
+        {
+          "text": " The enclosing block was restructured to ensure all teardown callbacks are run even if errors occur.",
+          "source_ids": [
+            "commit:fbb6f0bc4c60",
+            "pr:5928"
+          ],
+          "support": "direct"
+        }
+      ],
+      "removed_claims": [],
+      "cited_evidence": [
+        {
+          "id": "commit:c2705ffd9ce1",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "introduced_by",
+          "title": "merge app and request context",
+          "excerpt": "merge app and request context\n\n+        try:\n+            if self._request is not None:\n+                self.app.do_teardown_request(exc)\n+                self._request.close()\n+        finally:\n+            self.app.do_teardown_appcontext(exc)\n+            _cv_app.reset(self._cv_token)\n+            self._cv_token = None\n+            appcontext_popped.send(self.app, _async_wrapper=self.app.ensure_sync)\n+\n+    def __enter__(self) -> te.Self:",
+          "url": "https://github.com/pallets/flask/commit/c2705ffd9ce1dc8476cb29eaf5ff5d4c719852d9",
+          "author": "David Lord",
+          "date": "2025-09-12",
+          "provenance": "git"
+        },
+        {
+          "id": "commit:fbb6f0bc4c60",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "restructured_by",
+          "title": "all teardown callbacks are called despite errors",
+          "excerpt": "all teardown callbacks are called despite errors",
+          "url": "https://github.com/pallets/flask/commit/fbb6f0bc4c60a0bada0e03c3480d0ccf30a3c1df",
+          "author": "David Lord",
+          "date": "2026-02-19",
+          "provenance": "git"
+        },
+        {
+          "id": "pr:5812",
+          "kind": "pull_request",
+          "tier": 2,
+          "relation": "introduced_in",
+          "title": "merge app and request context",
+          "excerpt": "Merges the `RequestContext` class into the `AppContext` class. closes #5639\r\n\r\nA lot of the size of this PR is rewriting or cleaning up docs related to the contexts. See `ctx.py` for the bulk of the work, and even there it's pretty much no new code, mostly deduplication. The \"request context\" still exists, but what data is available on the context object is what distinguishes it from an \"app context\" now.\r\n\r\nHow the user works with the context is pretty much unchanged. For example, `teardown_request` and `teardown_appcontext` still both exist, `app.app_context` and `app.test_request_context`, etc. All the same global proxies, `current_app`, `g`, `request`, and `session` still exist and are still available. in the same situations they were before.\r\n\r\nThe difference is that we no longer have to track whether an app context is already pushed when pushing a request context. This was already sort of an artificial behavior, it was not something that would ever happen under intended/documented request or testing scenarios. Now, every request always sets the app, and the request if request data is given. This greatly simplifies the internal data, as we simply need to record the previous value of the context var to restore on pop.\r\n\r\nSome code in app internals was changed to use the contextvar directly, which code was already doing. This probably gains some tiny bit of performance rather than going through the proxies. When we go ahead with #5229 and beyond, we'll be passing around th \u2026",
+          "url": "https://github.com/pallets/flask/pull/5812",
+          "author": "davidism",
+          "date": "2025-09-19",
+          "provenance": "github"
+        },
+        {
+          "id": "pr:5928",
+          "kind": "pull_request",
+          "tier": 2,
+          "relation": "restructured_in",
+          "title": "all teardown callbacks are called despite errors",
+          "excerpt": "Previously, Flask documented that teardown callbacks must not fail. Now, all callbacks will be called, and any errors are collected to be raised at the end. This applies to app and request teardown callbacks and signals. On Python >= 3.11, this will result in an `ExceptionGroup` each for app and request teardown, collected in an `ExceptionGroup` for overall teardown. On 3.10, the first collected error is raise, which basically matches what happens now.\r\n\r\nAlso adjusts a bunch of tests to clean up any resources. None were failing with `ResourceWarning`, but this ensures they don't even if they fail for some other reason.",
+          "url": "https://github.com/pallets/flask/pull/5928",
+          "author": "davidism",
+          "date": "2026-02-20",
+          "provenance": "github"
+        },
+        {
+          "id": "issue:5639",
+          "kind": "issue",
+          "tier": 2,
+          "relation": "closes",
+          "title": "merge app and request contexts into a single context",
+          "excerpt": "Right now we have two separate contexts managed separately, the app and request contexts. This makes the implementation pretty complicated, as we need to maintain two context var stacks, and do a bunch of checks in the request context to make sure we're managing the correct app context. It makes an already confusing topic more complicated to explain: app context is active for requests and cli commands, don't push an app context before making a request, etc.\r\n\r\nI think merging the two contexts could be possible. The single context (`ExecutionContext`?) would have the `g`, `request`, and `session` attributes, but accessing `request` or `session` when not in a request would raise an error.",
+          "url": "https://github.com/pallets/flask/issues/5639",
+          "author": "davidism",
+          "date": "2024-11-13",
+          "provenance": "github"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-11T21:21:31+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/config.py",
+      "lines": [
+        126,
+        126
+      ],
+      "question": "Why does this code exist?",
+      "mode": "full",
+      "abstained": false,
+      "origin_sha": "08a283af5efc999d4f1e29275317a5c0c05c6f7b",
+      "total_ms": 26287.8,
+      "stage_ms": {
+        "origin": 623.2,
+        "github": 999.9,
+        "synthesize": 23486.7,
+        "verify": 1113.5
+      },
+      "github_lookups": 3,
+      "github_requests": 3,
+      "cache_hits": 2,
+      "used_agent_loop": false,
+      "gap_kinds": [],
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "gemini-3.6-flash",
+      "fallbacks": [],
+      "claims_drafted": 2,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 2,
+      "evidence_items": 11,
+      "model_calls": 2,
+      "tokens": {
+        "input": 4272,
+        "output": 369,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.003614,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "high",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Documented rationale",
+      "summary": "The `from_prefixed_env` method was added to allow loading environment variables matching a specific prefix directly into the application's configuration. This makes configuring Flask applications via environment variables easier and more aligned with modern application deployment practices.",
+      "cited": true,
+      "limitations": [],
+      "error": "",
+      "use_agent": true,
+      "claims": [
+        {
+          "text": "The method was introduced to extract environment variables starting with a given prefix and populate the application configuration without that prefix, matching popular modern configuration practices.",
+          "source_ids": [
+            "commit:08a283af5efc",
+            "pr:4479"
+          ],
+          "support": "direct"
+        },
+        {
+          "text": "The prefix mechanism was designed to prevent environment variables from polluting the application's configuration namespace.",
+          "source_ids": [
+            "commit:08a283af5efc",
+            "pr:4479"
+          ],
+          "support": "direct"
+        }
+      ],
+      "removed_claims": [],
+      "cited_evidence": [
+        {
+          "id": "commit:08a283af5efc",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "introduced_by",
+          "title": "Allow loading of environment variables into the config",
+          "excerpt": "Allow loading of environment variables into the config\n\nThis new method will pick out any environment variables with a certain\nprefix and place them into the config named without the prefix. This\nmakes it easy to use environment variables to configure the app as is\nnow more popular than when Flask started.\n\nThe prefix should ensure that the environment isn't polluted and the\nconfig isn't polluted by environment variables.\n\nI've followed the dynaconf convention of trying to parse the\nenvironment variable and then falling back to the raw value if parsing\nfails.\n\n+    def from_prefixed_env(\n+        self,\n+        prefix: str = \"FLASK_\",\n+        *,\n+        loads: t.Callable[[t.Union[str, bytes]], t.Any] = _json_loads,\n+    ) -> bool:\n+        \"\"\"Updates the config from environment variables with the prefix.\n+\n+        Calling this method will result in every environment variable\n+        starting with **prefix** being placed into the configuration\n+        without the **prefix**. The prefix is configurable as an\n+        argument. Note that this method updates the existing config.\n+\n+        For example if there is an environment variable\n+        ``FLASK_SECRET_KEY`` with value ``secretly`` and the prefix is\n+        ``FLASK_`` the config will contain the key ``SECRET_KEY`` with\n+        the value ``secretly`` after calling this method.\n+\n+        The value of the environment variable will be passed to the\n+        **loads** parameter before being placed into the config. By\n+ \u2026",
+          "url": "https://github.com/pallets/flask/commit/08a283af5efc999d4f1e29275317a5c0c05c6f7b",
+          "author": "pgjones",
+          "date": "2022-03-08",
+          "provenance": "git"
+        },
+        {
+          "id": "pr:4479",
+          "kind": "pull_request",
+          "tier": 2,
+          "relation": "introduced_in",
+          "title": "Allow loading of environment variables into the config",
+          "excerpt": "This new method will pick out any environment variables with a certain\r\nprefix and place them into the config named without the prefix. This\r\nmakes it easy to use environment variables to configure the app as is\r\nnow more popular than when Flask started.\r\n\r\nThe prefix should ensure that the environment isn't polluted and the\r\nconfig isn't polluted by environment variables.\r\n\r\nChecklist:\r\n\r\n- [x] Add tests that demonstrate the correct behavior of the change. Tests should fail without the change.\r\n- [x] Add or update relevant docs, in the docs folder and in code.\r\n- [x] Add an entry in `CHANGES.rst` summarizing the change and linking to the issue.\r\n- [x] Add `.. versionchanged::` entries in any relevant code docs.\r\n- [x] Run `pre-commit` hooks and fix any issues.\r\n- [x] Run `pytest` and `tox`, no tests failed.",
+          "url": "https://github.com/pallets/flask/pull/4479",
+          "author": "pgjones",
+          "date": "2022-03-25",
+          "provenance": "github"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-11T21:22:00+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/sessions.py",
+      "lines": [
+        362,
+        362
+      ],
+      "question": "Why does this code exist?",
+      "mode": "full",
+      "abstained": false,
+      "origin_sha": "b707bf443afe856b77e09b7a41592f10d46e02df",
+      "total_ms": 28481.8,
+      "stage_ms": {
+        "origin": 630.8,
+        "github": 1004.9,
+        "synthesize": 25780.3,
+        "verify": 1005.3
+      },
+      "github_lookups": 4,
+      "github_requests": 4,
+      "cache_hits": 3,
+      "used_agent_loop": false,
+      "gap_kinds": [],
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "gemini-3.6-flash",
+      "fallbacks": [],
+      "claims_drafted": 2,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 2,
+      "evidence_items": 16,
+      "model_calls": 2,
+      "tokens": {
+        "input": 4058,
+        "output": 432,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.003862,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "high",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Documented rationale",
+      "summary": "This code passes session cookie properties, including `samesite`, when deleting an empty session cookie. It was modified as part of a bug fix to preserve cookie flags such as `HttpOnly` when deleting session cookies.",
+      "cited": true,
+      "limitations": [
+        "Full discussion threads from commit #3726 referenced in earlier history are not provided."
+      ],
+      "error": "",
+      "use_agent": true,
+      "claims": [
+        {
+          "text": "The line was touched in a commit fixing issue #4485 to ensure cookie attributes like HttpOnly (alongside existing parameters like domain, path, secure, and samesite) are correctly preserved when sending a deletion cookie for empty sessions.",
+          "source_ids": [
+            "commit:b707bf443afe",
+            "pr:4486",
+            "issue:4485"
+          ],
+          "support": "direct"
+        },
+        {
+          "text": "The samesite and secure parameters were originally included in earlier changes when deleting session cookies to ensure the deletion cookie matches the attributes of the session cookie.",
+          "source_ids": [
+            "commit:22987b68173e"
+          ],
+          "support": "inferred"
+        }
+      ],
+      "removed_claims": [],
+      "cited_evidence": [
+        {
+          "id": "commit:b707bf443afe",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "introduced_by",
+          "title": "Preserve HttpOnly flag when deleting session cookie",
+          "excerpt": "Preserve HttpOnly flag when deleting session cookie\n\nfixes #4485\n\n+                    name,\n+                    domain=domain,\n+                    path=path,\n+                    secure=secure,\n+                    samesite=samesite,\n+                    httponly=httponly,",
+          "url": "https://github.com/pallets/flask/commit/b707bf443afe856b77e09b7a41592f10d46e02df",
+          "author": "uedvt359",
+          "date": "2022-03-15",
+          "provenance": "git"
+        },
+        {
+          "id": "pr:4486",
+          "kind": "pull_request",
+          "tier": 2,
+          "relation": "introduced_in",
+          "title": "Preserve HttpOnly flag when deleting session cookie",
+          "excerpt": "<!--\r\nBefore opening a PR, open a ticket describing the issue or feature the\r\nPR will address. Follow the steps in CONTRIBUTING.rst.\r\n\r\nReplace this comment with a description of the change. Describe how it\r\naddresses the linked ticket.\r\n-->\r\n\r\nWhen the session modified such that it ends up empty, the session cookie is deleted by sending an expired cookie. This 'deletion cookie' is missing the HttpOnly flag. \r\n\r\n\r\n- fixes #4485\r\n\r\n<!--\r\nEnsure each step in CONTRIBUTING.rst is complete by adding an \"x\" to\r\neach box below.\r\n\r\nIf only docs were changed, these aren't relevant and can be removed.\r\n-->\r\n\r\nChecklist:\r\n\r\n- [ ] Add tests that demonstrate the correct behavior of the change. Tests should fail without the change.\r\n- [n/a] Add or update relevant docs, in the docs folder and in code.\r\n- [x] Add an entry in `CHANGES.rst` summarizing the change and linking to the issue.\r\n- [n/a] Add `.. versionchanged::` entries in any relevant code docs.\r\n- [x] Run `pre-commit` hooks and fix any issues.\r\n- [x] Run `pytest` and `tox`, no tests failed.",
+          "url": "https://github.com/pallets/flask/pull/4486",
+          "author": "uedvt359",
+          "date": "2022-03-15",
+          "provenance": "github"
+        },
+        {
+          "id": "issue:4485",
+          "kind": "issue",
+          "tier": 2,
+          "relation": "closes",
+          "title": "save_session does not preserve HttpOnly when deleting the cookie",
+          "excerpt": "When the session modified such that it ends up empty, the session cookie is deleted by sending an expired cookie. This 'deletion cookie' is missing the HttpOnly flag. The bug is [in the call to delete_cookie](https://github.com/pallets/flask/blob/b655a9db30d8e78d2fe1044d6301a432f214a16b/src/flask/sessions.py#L392), which is missing the httponly kwarg. \r\n\r\n```\r\nfrom flask import Flask, session\r\n\r\napp = Flask(__name__)\r\napp.secret_key = \"whatever\"\r\napp.config['SESSION_COOKIE_HTTPONLY'] = True # the default\r\n\r\n@app.route('/')\r\ndef index():\r\n    session['foo'] = 1  # sets session.modified\r\n    session.pop('foo')  # afterwards, the session is empty again\r\n    return \"\"\r\n\r\napp.run()\r\n```\r\n\r\nexpected behavior: the HttpOnly flag should be present on the 'deletion cookie'.\r\n\r\nEnvironment:\r\n\r\n- Python version: 3.10.2\r\n- Flask version: 2.0.3",
+          "url": "https://github.com/pallets/flask/issues/4485",
+          "author": "uedvt359",
+          "date": "2022-03-15",
+          "provenance": "github"
+        },
+        {
+          "id": "commit:22987b68173e",
+          "kind": "commit",
+          "tier": 3,
+          "relation": "earlier_version",
+          "title": "include samesite and secure when removing session cookie (#3726)",
+          "excerpt": "include samesite and secure when removing session cookie (#3726)",
+          "url": "https://github.com/pallets/flask/commit/22987b68173e9bf56cc450cb7aeb93f5480a2660",
+          "author": "Mathurshan Vimalesvaran",
+          "date": "2020-11-04",
+          "provenance": "git"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-11T21:22:12+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/json/provider.py",
+      "lines": [
+        150,
+        150
+      ],
+      "question": "Why does this code exist?",
+      "mode": "full",
+      "abstained": true,
+      "origin_sha": "69f9845ef2da3051d74d4dade3e88ccf5b2ee3de",
+      "total_ms": 11793.7,
+      "stage_ms": {
+        "origin": 663.6,
+        "github": 929.9,
+        "synthesize": 6696.3,
+        "verify": 3405.2
+      },
+      "github_lookups": 3,
+      "github_requests": 3,
+      "cache_hits": 2,
+      "used_agent_loop": false,
+      "gap_kinds": [],
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "gemini-3.6-flash",
+      "fallbacks": [],
+      "claims_drafted": 2,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 2,
+      "evidence_items": 2,
+      "model_calls": 2,
+      "tokens": {
+        "input": 4051,
+        "output": 407,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.003328,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "medium",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "No documented rationale",
+      "summary": "The `sort_keys = True` setting was introduced as part of the `JSONProvider` interface implementation for customizing Flask's JSON serialization. However, the available evidence does not document the specific reasoning behind selecting `True` as the default for `sort_keys` on the default provider.",
+      "cited": true,
+      "limitations": [
+        "No documented rationale for this change was found in git or GitHub.",
+        "The commit message and PR description explain the overall feature addition of the JSON provider interface, but do not state the specific rationale for defaulting `sort_keys` to `True`."
+      ],
+      "error": "",
+      "use_agent": true,
+      "claims": [
+        {
+          "text": "The line was introduced when adding the `JSONProvider` base class and interface to allow customizing JSON behavior in Flask applications.",
+          "source_ids": [
+            "commit:69f9845ef2da",
+            "pr:4692"
+          ],
+          "support": "direct"
+        },
+        {
+          "text": "The commit message and pull request description do not explain why `sort_keys` defaults to `True` specifically on the provider.",
+          "source_ids": [
+            "commit:69f9845ef2da",
+            "pr:4692"
+          ],
+          "support": "direct"
+        }
+      ],
+      "removed_claims": [],
+      "cited_evidence": [
+        {
+          "id": "commit:69f9845ef2da",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "introduced_by",
+          "title": "add json provider interface",
+          "excerpt": "add json provider interface\n\n+from __future__ import annotations\n+\n+import dataclasses\n+import decimal\n+import json\n+import typing as t\n+import uuid\n+import weakref\n+from datetime import date\n+\n+from werkzeug.http import http_date\n+\n+from ..globals import request\n+\n+if t.TYPE_CHECKING:  # pragma: no cover\n+    from ..app import Flask\n+    from ..wrappers import Response\n+\n+\n+class JSONProvider:\n+    \"\"\"A standard set of JSON operations for an application. Subclasses\n+    of this can be used to customize JSON behavior or use different\n+    JSON libraries.\n+\n+    To implement a provider for a specific library, subclass this base\n+    class and implement at least :meth:`dumps` and :meth:`loads`. All\n+    other methods have default implementations.\n+\n+    To use a different provider, either subclass ``Flask`` and set\n+    :attr:`~flask.Flask.json_provider_class` to a provider class, or set\n+    :attr:`app.json <flask.Flask.json>` to an instance of the class.\n+\n+    :param app: An application instance. This will be stored as a\n+        :class:`weakref.proxy` on the :attr:`_app` attribute.\n+\n+    .. versionadded:: 2.2\n+    \"\"\"\n+\n+    def __init__(self, app: Flask) -> None:\n+        self._app = weakref.proxy(app)\n+\n+    def dumps(self, obj: t.Any, **kwargs: t.Any) -> str:\n+        \"\"\"Serialize data as JSON.\n+\n+        :param obj: The data to serialize.\n+        :param kwargs: May be passed to the underlying JSON library.\n+        \"\"\"\n+        raise NotImplementedError\n+\n+    def dum \u2026",
+          "url": "https://github.com/pallets/flask/commit/69f9845ef2da3051d74d4dade3e88ccf5b2ee3de",
+          "author": "David Lord",
+          "date": "2022-07-13",
+          "provenance": "git"
+        },
+        {
+          "id": "pr:4692",
+          "kind": "pull_request",
+          "tier": 2,
+          "relation": "introduced_in",
+          "title": "add JSON provider interface",
+          "excerpt": "This adds the ability to fully customize the JSON implementation used by a Flask application. Using a different JSON implementation can greatly speed up API applications that need to work with JSON in most requests.\r\n\r\n`app.json` is an instance of `Flask.json_provider_class`. `flask.json.provider.JSONProvider` is the base class that defines `dumps`, `dump`, `loads`, `load`, and `response` methods, of which only `dumps` and `loads` need to be implemented.  For example, here's a provider for [orjson](https://github.com/ijl/orjson):\r\n\r\n```python\r\nfrom flask.json.provider import JSONProvider\r\nimport orjson\r\n\r\nclass OrJSONProvider(JSONProvider):\r\n    def dumps(self, obj, *, option=None, **kwargs):\r\n        if option is None:\r\n            option = orjson.OPT_APPEND_NEWLINE | orjson.OPT_NAIVE_UTC\r\n        \r\n        return orjson.dumps(obj, option=option).decode()\r\n\r\n    def loads(self, s, **kwargs):\r\n        return orjson.loads(s)\r\n\r\n# assign to an app instance\r\napp.json = OrJSONProvider(app)\r\n\r\n# or assign in a subclass\r\nclass MyFlask(Flask):\r\n    json_provider_class = OrJSONProvider\r\n\r\napp = MyFlask(__name__)\r\n```\r\n\r\nThe methods in `flask.json` call the methods on `app.json` if an app context is active, or fall back to the `json` library. `jsonify` calls `app.json.response`. The `|tojson` filter uses `app.json.dumps`. `Request.json` uses `app.json.loads` and `Response.json` uses `app.json.dumps`; the test client uses these as well.\r\n\r\nCustomizing `json_encoder` or `json_decoder` o \u2026",
+          "url": "https://github.com/pallets/flask/pull/4692",
+          "author": "davidism",
+          "date": "2022-07-13",
+          "provenance": "github"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-11T21:22:41+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/cli.py",
+      "lines": [
+        698,
+        698
+      ],
+      "question": "Why does this code exist?",
+      "mode": "full",
+      "abstained": false,
+      "origin_sha": "2c3160304278d323da8485057770926d1b582579",
+      "total_ms": 29535.5,
+      "stage_ms": {
+        "origin": 812.9,
+        "github": 891.1,
+        "agent": 10455.5,
+        "synthesize": 16258.9,
+        "verify": 1044.8
+      },
+      "github_lookups": 6,
+      "github_requests": 6,
+      "cache_hits": 3,
+      "used_agent_loop": true,
+      "gap_kinds": [
+        "reference"
+      ],
+      "agent_tool_calls": 1,
+      "agent_stop": "done",
+      "answered_by": "gemini-3.6-flash",
+      "fallbacks": [],
+      "claims_drafted": 3,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 3,
+      "evidence_items": 14,
+      "model_calls": 4,
+      "tokens": {
+        "input": 6522,
+        "output": 1356,
+        "thinking": 749,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.009145,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "high",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Documented rationale",
+      "summary": "The `load_dotenv` function was updated to revise environment file precedence so that custom environment files take priority over default `.env` and `.flaskenv` files. Previously, custom environment files could not override defaults because existing environment variables were not overwritten during loading.",
+      "cited": true,
+      "limitations": [],
+      "error": "",
+      "use_agent": true,
+      "claims": [
+        {
+          "text": "The `load_dotenv` function signature and behavior were updated in commit:2c3160304278 (PR pr:5630) to establish a loading precedence of `os.environ` > `-e path` > `.env` > `.flaskenv`.",
+          "source_ids": [
+            "commit:2c3160304278",
+            "pr:5630"
+          ],
+          "support": "direct"
+        },
+        {
+          "text": "Issue issue:5628 highlighted that `-e path` files were loaded after `.env` and `.flaskenv`, which prevented custom files from overriding environment variables already set by default files.",
+          "source_ids": [
+            "issue:5628"
+          ],
+          "support": "direct"
+        },
+        {
+          "text": "PR pr:5630 added the `load_defaults` parameter to `load_dotenv` so that default files are loaded in addition to a custom path unless `load_defaults=False` is passed.",
+          "source_ids": [
+            "pr:5630"
+          ],
+          "support": "direct"
+        }
+      ],
+      "removed_claims": [],
+      "cited_evidence": [
+        {
+          "id": "commit:2c3160304278",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "introduced_by",
+          "title": "update env file precedence",
+          "excerpt": "update env file precedence\n\n+def load_dotenv(\n+    path: str | os.PathLike[str] | None = None, load_defaults: bool = True\n+) -> bool:\n+    \"\"\"Load \"dotenv\" files to set environment variables. A given path takes\n+    precedence over ``.env``, which takes precedence over ``.flaskenv``. After\n+    loading and combining these files, values are only set if the key is not\n+    already set in ``os.environ``.",
+          "url": "https://github.com/pallets/flask/commit/2c3160304278d323da8485057770926d1b582579",
+          "author": "David Lord",
+          "date": "2024-11-07",
+          "provenance": "git"
+        },
+        {
+          "id": "pr:5630",
+          "kind": "pull_request",
+          "tier": 2,
+          "relation": "introduced_in",
+          "title": "update env file precedence",
+          "excerpt": "Precedence is now `os.environ` > `-e path` > `.env` > `.flaskenv`; previously `-e path` was lowest precedence. `load_dotenv` now loads the default files in addition to the given path unless `load_defaults=False` is passed; previously only the given path or the defaults were loaded, not both. `ScriptInfo.load_dotenv_defaults` was added to track the setting between `FlaskGroup` and `_env_file_callback`. `_env_file_callback` only errors if a value was given for the option, so that it handles calling `load_dotenv` for all cases rather than loading defaults in `make_context`.\r\n\r\nfixes #5628",
+          "url": "https://github.com/pallets/flask/pull/5630",
+          "author": "davidism",
+          "date": "2024-11-07",
+          "provenance": "github"
+        },
+        {
+          "id": "issue:5628",
+          "kind": "issue",
+          "tier": 2,
+          "relation": "closes",
+          "title": "dotenv file arg should take precedence over default dotenv files",
+          "excerpt": "As pointed out in #5532, `-e file` is loaded after the default `.env` and `.flaskenv` files, which means it won't override env vars that are set by the defaults. It will be a little tricky to track during CLI startup, but I think it should be possible to fix this so that precedence is: `os.environ` > `-e path` > `.env` > `.flaskenv`.",
+          "url": "https://github.com/pallets/flask/issues/5628",
+          "author": "davidism",
+          "date": "2024-11-06",
+          "provenance": "github"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-11T21:22:53+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/wrappers.py",
+      "lines": [
+        55,
+        55
+      ],
+      "question": "Why does this code exist?",
+      "mode": "full",
+      "abstained": false,
+      "origin_sha": "c7a53888a1a514619b0611fd8b7928592f4ed612",
+      "total_ms": 12000.5,
+      "stage_ms": {
+        "origin": 692.8,
+        "github": 934.0,
+        "synthesize": 4814.1,
+        "verify": 5477.9
+      },
+      "github_lookups": 4,
+      "github_requests": 4,
+      "cache_hits": 3,
+      "used_agent_loop": false,
+      "gap_kinds": [],
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "gemini-3.6-flash",
+      "fallbacks": [],
+      "claims_drafted": 2,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 2,
+      "evidence_items": 3,
+      "model_calls": 2,
+      "tokens": {
+        "input": 1718,
+        "output": 391,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.002257,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "high",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Documented rationale",
+      "summary": "The `_max_content_length` attribute was added to allow configuring content length limits per-request rather than only globally via application configuration. It forms part of an effort to expose and support Werkzeug's request form parsing limits (`max_content_length`, `max_form_memory_size`, and `max_form_parts`) on individual Flask requests.",
+      "cited": true,
+      "limitations": [],
+      "error": "",
+      "use_agent": true,
+      "claims": [
+        {
+          "text": "The attribute was added to support setting request limits per-request, overriding the application context configuration or Werkzeug defaults when explicitly set.",
+          "source_ids": [
+            "pr:5626"
+          ],
+          "support": "direct"
+        },
+        {
+          "text": "Previously, only `max_content_length` was exposed as a global Flask configuration, preventing per-request customization alongside other Werkzeug form memory limits.",
+          "source_ids": [
+            "issue:5625"
+          ],
+          "support": "direct"
+        }
+      ],
+      "removed_claims": [],
+      "cited_evidence": [
+        {
+          "id": "pr:5626",
+          "kind": "pull_request",
+          "tier": 2,
+          "relation": "introduced_in",
+          "title": "add config and docs for limits",
+          "excerpt": "Add setter to each property to set per-request limit. If that is set, use it regardless of app context. Otherwise, use the Werkzeug default out of app context, or Flask config in app context.\r\n\r\nfixes #5625",
+          "url": "https://github.com/pallets/flask/pull/5626",
+          "author": "davidism",
+          "date": "2024-11-01",
+          "provenance": "github"
+        },
+        {
+          "id": "issue:5625",
+          "kind": "issue",
+          "tier": 2,
+          "relation": "closes",
+          "title": "extend config for Request form memory settings",
+          "excerpt": "Werkzeug provides three settings on `Request` to control form parsing: `max_content_length`, `max_form_memory_size`, and `max_form_parts`. Only `max_content_length` is exposed as a Flask config right now, and the way it's implemented means it can only be set for the whole application, not per-request. Fix all that. Document these in the security page as well as the config page.",
+          "url": "https://github.com/pallets/flask/issues/5625",
+          "author": "davidism",
+          "date": "2024-10-31",
+          "provenance": "github"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-11T21:22:58+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/views.py",
+      "lines": [
+        56,
+        56
+      ],
+      "question": "Why does this code exist?",
+      "mode": "evidence_only",
+      "abstained": true,
+      "origin_sha": "44ffe6c6d6c90a414de32db1b03d5978f8770271",
+      "total_ms": 5042.1,
+      "stage_ms": {
+        "origin": 582.0,
+        "github": 765.1,
+        "synthesize": 3626.1
+      },
+      "github_lookups": 3,
+      "github_requests": 3,
+      "cache_hits": 2,
+      "used_agent_loop": false,
+      "gap_kinds": [],
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "",
+      "fallbacks": [],
+      "claims_drafted": 0,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 1,
+      "evidence_items": 5,
+      "model_calls": 0,
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.0,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "medium",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Evidence only",
+      "summary": "These lines were introduced in commit 44ffe6c6d6 (\"add __future__ annotations\", David Lord, 2023-04-20). No model was used, so the evidence below has not been interpreted; read it directly.",
+      "cited": false,
+      "limitations": [
+        "The model could not be used (Gemini daily quota used up; it resets at midnight Pacific time (rerun the benchmark with --resume then)), so the evidence is shown without an explanation."
+      ],
+      "error": "",
+      "use_agent": true,
+      "claims": [
+        {
+          "text": "The lines were introduced in \"add __future__ annotations\".",
+          "source_ids": [
+            "commit:44ffe6c6d6c9"
+          ],
+          "support": "direct"
+        }
+      ],
+      "removed_claims": [],
+      "cited_evidence": [
+        {
+          "id": "commit:44ffe6c6d6c9",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "introduced_by",
+          "title": "add __future__ annotations",
+          "excerpt": "add __future__ annotations\n\n+    provide_automatic_options: t.ClassVar[bool | None] = None",
+          "url": "https://github.com/pallets/flask/commit/44ffe6c6d6c90a414de32db1b03d5978f8770271",
+          "author": "David Lord",
+          "date": "2023-04-20",
+          "provenance": "git"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-11T21:23:04+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/sansio/scaffold.py",
+      "lines": [
+        709,
+        709
+      ],
+      "question": "Why does this code exist?",
+      "mode": "evidence_only",
+      "abstained": true,
+      "origin_sha": "6000e80acf931b05b4911c3fa7f3ba33e2b80e64",
+      "total_ms": 6036.5,
+      "stage_ms": {
+        "origin": 796.3,
+        "github": 710.6,
+        "synthesize": 4463.1
+      },
+      "github_lookups": 3,
+      "github_requests": 3,
+      "cache_hits": 2,
+      "used_agent_loop": false,
+      "gap_kinds": [],
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "",
+      "fallbacks": [],
+      "claims_drafted": 0,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 1,
+      "evidence_items": 4,
+      "model_calls": 0,
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.0,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "medium",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Evidence only",
+      "summary": "These lines were introduced in commit 6000e80acf (\"address mypy strict findings\", David Lord, 2023-12-14). No model was used, so the evidence below has not been interpreted; read it directly.",
+      "cited": false,
+      "limitations": [
+        "The model could not be used (Gemini daily quota used up; it resets at midnight Pacific time (rerun the benchmark with --resume then)), so the evidence is shown without an explanation."
+      ],
+      "error": "",
+      "use_agent": true,
+      "claims": [
+        {
+          "text": "The lines were introduced in \"address mypy strict findings\".",
+          "source_ids": [
+            "commit:6000e80acf93"
+          ],
+          "support": "direct"
+        }
+      ],
+      "removed_claims": [],
+      "cited_evidence": [
+        {
+          "id": "commit:6000e80acf93",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "introduced_by",
+          "title": "address mypy strict findings",
+          "excerpt": "address mypy strict findings\n\n+def _endpoint_from_view_func(view_func: ft.RouteCallable) -> str:",
+          "url": "https://github.com/pallets/flask/commit/6000e80acf931b05b4911c3fa7f3ba33e2b80e64",
+          "author": "David Lord",
+          "date": "2023-12-14",
+          "provenance": "git"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-11T21:23:24+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/templating.py",
+      "lines": [
+        123,
+        123
+      ],
+      "question": "Why does this code exist?",
+      "mode": "full",
+      "abstained": false,
+      "origin_sha": "6a64969009bf1898bd302e6a9633f71942523f7f",
+      "total_ms": 19996.4,
+      "stage_ms": {
+        "origin": 574.1,
+        "github": 1041.6,
+        "agent": 4301.8,
+        "synthesize": 7789.8,
+        "verify": 6226.8
+      },
+      "github_lookups": 5,
+      "github_requests": 5,
+      "cache_hits": 4,
+      "used_agent_loop": true,
+      "gap_kinds": [
+        "reference"
+      ],
+      "agent_tool_calls": 0,
+      "agent_stop": "error: Gemini daily quota used up; it resets at midnight Pacific time (rerun the benchmark with --resume then)",
+      "answered_by": "gemini-3.6-flash",
+      "fallbacks": [],
+      "claims_drafted": 2,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 2,
+      "evidence_items": 8,
+      "model_calls": 2,
+      "tokens": {
+        "input": 3855,
+        "output": 417,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.003547,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "high",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Documented rationale",
+      "summary": "The `_render` helper function was updated to accept an `AppContext` instance (`ctx`) as its first argument rather than relying on context variables or proxies. This change was part of a larger refactoring to pass application context directly through internal dispatch methods, improving performance by avoiding contextvar lookups.",
+      "cited": true,
+      "limitations": [
+        "issue:5815 mentions #5812, which has not been looked at.",
+        "Gap-filling stopped early: error: Gemini daily quota used up; it resets at midnight Pacific time (rerun the benchmark with --resume then)"
+      ],
+      "error": "",
+      "use_agent": true,
+      "claims": [
+        {
+          "text": "The `_render` function signature was introduced to take `ctx: AppContext` as an explicit parameter alongside `template` and `context`.",
+          "source_ids": [
+            "commit:6a64969009bf"
+          ],
+          "support": "direct"
+        },
+        {
+          "text": "The change passes `AppContext` directly through internal dispatch methods instead of relying on context variables/proxies to improve dispatch performance (particularly for Quart/async views).",
+          "source_ids": [
+            "pr:5818",
+            "issue:5815",
+            "pr:5229"
+          ],
+          "support": "direct"
+        }
+      ],
+      "removed_claims": [],
+      "cited_evidence": [
+        {
+          "id": "commit:6a64969009bf",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "introduced_by",
+          "title": "pass context through dispatch methods",
+          "excerpt": "pass context through dispatch methods\n\n+def _render(ctx: AppContext, template: Template, context: dict[str, t.Any]) -> str:\n+    app = ctx.app\n+    app.update_template_context(ctx, context)",
+          "url": "https://github.com/pallets/flask/commit/6a64969009bf1898bd302e6a9633f71942523f7f",
+          "author": "David Lord",
+          "date": "2025-09-19",
+          "provenance": "git"
+        },
+        {
+          "id": "pr:5818",
+          "kind": "pull_request",
+          "tier": 2,
+          "relation": "introduced_in",
+          "title": "pass context through dispatch methods",
+          "excerpt": "The current `AppContext` object is passed through the various request dispatch methods, rather than each method accessing the proxies. closes #5815 \r\n\r\n@pgjones first proposed this in #5229 as a way to speed up dispatch especially for Quart and async views. This PR applies to more methods, and also implements compatibility during a deprecation period.\r\n\r\nDispatch methods now take `ctx: AppContext` as the first parameter. The following `Flask` methods were changed:\r\n\r\n- `update_template_context`\r\n- `handle_http_exception`\r\n- `handle_user_exception`\r\n- `handle_exception`\r\n- `log_exception`\r\n- `dispatch_request`\r\n- `full_dispatch_request`\r\n- `finalize_request`\r\n- `make_default_options_response`\r\n- `preprocess_request`\r\n- `process_response`\r\n- `do_teardown_request`\r\n- `do_teardown_appcontext`\r\n\r\n`url_for` and `make_response` were not changed, as it's much more likely that these are called from user code that only has access to the proxy.\r\n\r\nAn `__init_subclass__` class method is added to detect old signatures on subclasses of `Flask`. The second parameter is inspected (first is self). If it is not annotated, it must be named `ctx`. If it is annotated, it must either be the string or class `AppContext`. If an old signature is detected, the method is wrapped to remove the argument when other `Flask` methods call it during dispatch. The base method is also wrapped to inject the argument so that `super().base_method` from the overridden method will continue to work.\r\n\r\nI did not appl \u2026",
+          "url": "https://github.com/pallets/flask/pull/5818",
+          "author": "davidism",
+          "date": "2025-11-17",
+          "provenance": "github"
+        },
+        {
+          "id": "issue:5815",
+          "kind": "issue",
+          "tier": 2,
+          "relation": "closes",
+          "title": "pass context internally instead of using contextvars",
+          "excerpt": "Currently, there are a bunch of different methods on the `Flask` class that run to dispatch each request. Many of these access `request` and other context proxies. We should update them to pass the `AppContext` everywhere instead. This is more convenient after #5812 with only one context object instead of two. As @pgjones pointed out in #5229, not having to access the contextvar is a significant speedup to ASGI Quart, although it doesn't appear to affect WSGI Flask as much. Perhaps if we were serving with greenlets and so contexts were switching more, it would be more noticeable in Flask too.\n\nThe obvious problem is that it is a breaking change to the signatures of all these methods. I'm unsure how many methods are affected, but I'm also unsure how many projects are even subclassing `Flask` to override any of the methods. The fact that the methods are public seems unintentional, compared to the much more common ways of configuring and customizing an app.\n\nWe could continue to support both signatures, showing a deprecation warning for the old one, by adding some detection to `Flask.__init__`. This would add some amount of time during app setup, but wouldn't affect runtime performance of the app.\n\n---\n\nAnother idea I had for the future was to have `@route` and other decorators inspect the signature of the decorated function, to allow injecting `request`, `app`, etc. if users would rather use that pattern than import the proxies. Having the request object directly available in a \u2026",
+          "url": "https://github.com/pallets/flask/issues/5815",
+          "author": "davidism",
+          "date": "2025-09-13",
+          "provenance": "github"
+        },
+        {
+          "id": "pr:5229",
+          "kind": "pull_request",
+          "tier": 2,
+          "relation": "mentions",
+          "title": "Pass the request ctx rather than use the globals in the app",
+          "excerpt": "The globals have a performance penalty which can be justified for the convinience in user code. In the app however the ctx can easily be passed through the method calls thereby reducing the performance penalty.\r\n\r\nThis may affect extensions if they have subclassed the app and overridden these methods.\r\n\r\nChecklist:\r\n\r\n- [x] Add tests that demonstrate the correct behavior of the change. Tests should fail without the change.\r\n- [x] Add or update relevant docs, in the docs folder and in code.\r\n- [x] Add an entry in `CHANGES.rst` summarizing the change and linking to the issue.\r\n- [x] Add `.. versionchanged::` entries in any relevant code docs.\r\n- [x] Run `pre-commit` hooks and fix any issues.\r\n- [x] Run `pytest` and `tox`, no tests failed.",
+          "url": "https://github.com/pallets/flask/pull/5229",
+          "author": "pgjones",
+          "date": "2023-08-20",
+          "provenance": "github"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-11T21:23:43+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/testing.py",
+      "lines": [
+        136,
+        136
+      ],
+      "question": "Why does this code exist?",
+      "mode": "full",
+      "abstained": false,
+      "origin_sha": "77237093da25438c88b0a74c374a397d4bf823eb",
+      "total_ms": 19134.7,
+      "stage_ms": {
+        "origin": 432.0,
+        "github": 1402.6,
+        "synthesize": 16046.1,
+        "verify": 1181.3
+      },
+      "github_lookups": 3,
+      "github_requests": 3,
+      "cache_hits": 2,
+      "used_agent_loop": false,
+      "gap_kinds": [],
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "gemini-3.6-flash",
+      "fallbacks": [],
+      "claims_drafted": 2,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 2,
+      "evidence_items": 4,
+      "model_calls": 2,
+      "tokens": {
+        "input": 1738,
+        "output": 409,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.002375,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "medium",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Documented rationale",
+      "summary": "The `session_transaction` method was originally added to allow quick session modifications within test environments. The current line signature with type annotations was added as part of an effort to introduce initial type hints to Flask, making it easier for users to correctly use the library.",
+      "cited": true,
+      "limitations": [
+        "No pull request or detailed discussion original to the 2011 creation of `session_transaction` (commit a5da2c98f3ed) is available in the provided evidence."
+      ],
+      "error": "",
+      "use_agent": true,
+      "claims": [
+        {
+          "text": "The `session_transaction` method was implemented to allow quick session modifications in test environments.",
+          "source_ids": [
+            "commit:a5da2c98f3ed"
+          ],
+          "support": "direct"
+        },
+        {
+          "text": "The type hints for `session_transaction` were added to make it easier for users to correctly use Flask.",
+          "source_ids": [
+            "commit:77237093da25"
+          ],
+          "support": "direct"
+        }
+      ],
+      "removed_claims": [],
+      "cited_evidence": [
+        {
+          "id": "commit:77237093da25",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "introduced_by",
+          "title": "Add initial type hints",
+          "excerpt": "Add initial type hints\n\nThis should make it easier for users to correctly use Flask. The hints\nare from Quart.\n\n+    def session_transaction(\n+        self, *args: t.Any, **kwargs: t.Any\n+    ) -> t.Generator[SessionMixin, None, None]:",
+          "url": "https://github.com/pallets/flask/commit/77237093da25438c88b0a74c374a397d4bf823eb",
+          "author": "pgjones",
+          "date": "2021-04-24",
+          "provenance": "git"
+        },
+        {
+          "id": "commit:a5da2c98f3ed",
+          "kind": "commit",
+          "tier": 3,
+          "relation": "earlier_version",
+          "title": "Implemented flask.testing.TestClient.session_transaction for quick session modifications in test environments.",
+          "excerpt": "Implemented flask.testing.TestClient.session_transaction for quick session modifications in test environments.",
+          "url": "https://github.com/pallets/flask/commit/a5da2c98f3ed2f9fe254e3b61799b06fa230a175",
+          "author": "Armin Ronacher",
+          "date": "2011-08-25",
+          "provenance": "git"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-11T21:24:13+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/debughelpers.py",
+      "lines": [
+        23,
+        23
+      ],
+      "question": "Why does this code exist?",
+      "mode": "full",
+      "abstained": false,
+      "origin_sha": "2e022cb2727cfa99355261f2c18d1e0fc56e82ee",
+      "total_ms": 29804.1,
+      "stage_ms": {
+        "origin": 621.6,
+        "github": 274.7,
+        "agent": 15972.3,
+        "synthesize": 7791.9,
+        "verify": 5080.1
+      },
+      "github_lookups": 1,
+      "github_requests": 1,
+      "cache_hits": 1,
+      "used_agent_loop": true,
+      "gap_kinds": [
+        "no_pr"
+      ],
+      "agent_tool_calls": 2,
+      "agent_stop": "error: Gemini daily quota used up; it resets at midnight Pacific time (rerun the benchmark with --resume then)",
+      "answered_by": "gemini-3.6-flash",
+      "fallbacks": [],
+      "claims_drafted": 2,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 2,
+      "evidence_items": 9,
+      "model_calls": 4,
+      "tokens": {
+        "input": 5825,
+        "output": 530,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.005545,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "low",
+        "evidence_completeness": "low",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Documented rationale",
+      "summary": "The `DebugFilesKeyError` class was added to provide better error messages when accessing missing request files during debugging. Specifically, it informs the developer if they likely forgot to set `enctype=\"multipart/form-data\"` on their HTML form.",
+      "cited": true,
+      "limitations": [
+        "No pull request is linked to the origin commit commit:2e022cb2727c ('Added debughelpers.  Flask will now tell you if you forget enctype'), and its message is only a subject line. Look for the discussion behind it: references in its message, related commits around 2011-08-05, or issues that mention it.",
+        "No pull request found for the origin commit; the commit message is the only discussion on record",
+        "Gap-filling stopped early: error: Gemini daily quota used up; it resets at midnight Pacific time (rerun the benchmark with --resume then)"
+      ],
+      "error": "",
+      "use_agent": true,
+      "claims": [
+        {
+          "text": "The `DebugFilesKeyError` class was introduced to provide a better error message than a generic `KeyError` or `BadRequest` when accessing missing files in `request.files` during debugging.",
+          "source_ids": [
+            "commit:2e022cb2727c"
+          ],
+          "support": "direct"
+        },
+        {
+          "text": "The commit and class docstring specifically aim to notify developers when an error is likely caused by forgetting to set `enctype=\"multipart/form-data\"` on their form.",
+          "source_ids": [
+            "commit:2e022cb2727c"
+          ],
+          "support": "direct"
+        }
+      ],
+      "removed_claims": [],
+      "cited_evidence": [
+        {
+          "id": "commit:2e022cb2727c",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "introduced_by",
+          "title": "Added debughelpers.  Flask will now tell you if you forget enctype",
+          "excerpt": "Added debughelpers.  Flask will now tell you if you forget enctype\n\n+# -*- coding: utf-8 -*-\n+\"\"\"\n+    flask.debughelpers\n+    ~~~~~~~~~~~~~~~~~~\n+\n+    Various helpers to make the development experience better.\n+\n+    :copyright: (c) 2011 by Armin Ronacher.\n+    :license: BSD, see LICENSE for more details.\n+\"\"\"\n+\n+\n+class DebugFilesKeyError(KeyError, AssertionError):\n+    \"\"\"Raised from request.files during debugging.  The idea is that it can\n+    provide a better error message than just a generic KeyError/BadRequest.\n+    \"\"\"\n+\n+    def __init__(self, request, key):\n+        form_matches = request.form.getlist(key)\n+        buf = ['You tried to access the file \"%s\" in the request.files '\n+               'dictionary but it does not exist.  The mimetype for the request '\n+               'is \"%s\" instead of \"multipart/form-data\" which means that no '\n+               'files were transmitted.  To fix this error you most likely have '\n+               'to provide enctype=\"multipart/form-data\" in your form.' %\n+               (key, request.mimetype)]\n+        if form_matches:\n+            buf.append('\\n\\nThe browser instead most likely submitted the '\n+                       'filenames in the form.  This was submitted: %s' %\n+                       ', '.join('\"%s\"' % x for x in form_matches))\n+        self.msg = ''.join(buf)\n+\n+    def __str__(self):\n+        return self.msg\n+\n+\n+def make_enctype_error_multidict(request):\n+    \"\"\"Since Flask 0.8 we're monkeypatching the files objec \u2026",
+          "url": "https://github.com/pallets/flask/commit/2e022cb2727cfa99355261f2c18d1e0fc56e82ee",
+          "author": "Armin Ronacher",
+          "date": "2011-08-05",
+          "provenance": "git"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "timestamp": "2026-12-11T21:24:36+00:00",
+      "source": "live",
+      "repo": "https://github.com/pallets/flask",
+      "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+      "path": "src/flask/app.py",
+      "lines": [
+        880,
+        880
+      ],
+      "question": "Why does this code exist?",
+      "mode": "full",
+      "abstained": false,
+      "origin_sha": "77237093da25438c88b0a74c374a397d4bf823eb",
+      "total_ms": 22544.5,
+      "stage_ms": {
+        "origin": 2807.0,
+        "github": 904.9,
+        "synthesize": 18091.0,
+        "verify": 676.1
+      },
+      "github_lookups": 3,
+      "github_requests": 3,
+      "cache_hits": 3,
+      "used_agent_loop": false,
+      "gap_kinds": [],
+      "agent_tool_calls": 0,
+      "agent_stop": "",
+      "answered_by": "gemini-3.6-flash",
+      "fallbacks": [],
+      "claims_drafted": 2,
+      "claims_removed": {
+        "citation_check": 0,
+        "fact_check": 0
+      },
+      "claims_final": 2,
+      "evidence_items": 4,
+      "model_calls": 2,
+      "tokens": {
+        "input": 1744,
+        "output": 363,
+        "thinking": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "cost_usd": 0.002241,
+      "provider": "gemini",
+      "free_tier": true,
+      "confidence": {
+        "rationale_documented": "high",
+        "evidence_completeness": "medium",
+        "historical_consistency": "high"
+      },
+      "versions": {
+        "tracelore": "0.1.0",
+        "prompt": "2026-12-10.1",
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "verifier_model": "gemini-3.5-flash-lite",
+        "thinking": {
+          "agent": "low",
+          "synthesis": "low",
+          "verifier": "minimal"
+        }
+      },
+      "headline": "Documented rationale",
+      "summary": "This line of code exists to define the `handle_user_exception` method signature along with type annotations. Type hints were added to make it easier for users to correctly use Flask, with the hints ported from Quart.",
+      "cited": true,
+      "limitations": [
+        " historical context regarding when `handle_user_exception` was originally added prior to the addition of type hints is not detailed in the provided evidence."
+      ],
+      "error": "",
+      "use_agent": true,
+      "claims": [
+        {
+          "text": "Initial type hints were added to Flask, including the signature for `handle_user_exception`, to make it easier for users to correctly use Flask.",
+          "source_ids": [
+            "commit:77237093da25"
+          ],
+          "support": "direct"
+        },
+        {
+          "text": "The type hints added in this change were sourced from Quart.",
+          "source_ids": [
+            "commit:77237093da25"
+          ],
+          "support": "direct"
+        }
+      ],
+      "removed_claims": [],
+      "cited_evidence": [
+        {
+          "id": "commit:77237093da25",
+          "kind": "commit",
+          "tier": 1,
+          "relation": "introduced_by",
+          "title": "Add initial type hints",
+          "excerpt": "Add initial type hints\n\nThis should make it easier for users to correctly use Flask. The hints\nare from Quart.\n\n+    def handle_user_exception(\n+        self, e: Exception\n+    ) -> t.Union[HTTPException, ResponseReturnValue]:",
+          "url": "https://github.com/pallets/flask/commit/77237093da25438c88b0a74c374a397d4bf823eb",
+          "author": "pgjones",
+          "date": "2021-04-24",
+          "provenance": "git"
+        }
+      ]
+    }
+  ]
+}

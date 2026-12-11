@@ -110,7 +110,7 @@ Or everything (Postgres, API, web) with Docker: `docker compose up --build`.
 | Agent loop | LangGraph state graph with tool, time and token budgets |
 | API | FastAPI, Server-Sent Events, SQLAlchemy (SQLite locally, Postgres in Docker) |
 | Web | Next.js 16, React 19, TypeScript, Tailwind, Shiki |
-| Quality | pytest (144 tests, no network), ruff, ESLint, GitHub Actions |
+| Quality | pytest (147 tests, no network), ruff, ESLint, GitHub Actions |
 
 ## Repository layout
 
@@ -268,12 +268,36 @@ rule (agent for any gap, no forced tool call).
 | Cost (paid-tier estimate; nothing was billed) | $0.0313 total, $0.0021 per line |
 | GitHub requests (no token) | 57 |
 
-<!-- live-rerun:pending -->
-**Pending:** a rerun after the quota reset with the new agent rule (agent only for a concrete
-gap, first turn must call a tool), an ablation without the agent on the same lines, and citation
-precision from a judge model that did not write the answers (`gemini-3.8-flash`, no fallback),
-with every judgment in `eval/results/judge_check.csv` for hand checking.
-<!-- /live-rerun:pending -->
+**Rerun with the current agent rule** (agent only for a concrete gap, first turn must call a
+tool): [eval/live/live-20261211-212436.md](eval/live/live-20261211-212436.md), same 15 lines,
+models and `--max-rpm 10`.
+
+| Metric | Value |
+|---|---|
+| Cited answers | 13/15 (86%), two of which abstained |
+| Model failures | 2/15 (13%): both hit the free-tier **daily quota** and returned evidence only |
+| Fallback used | 0/15 lines |
+| Cited answers under 45 s / 60 s | 11/13 / 13/13 |
+| Latency p50 / p95 (all 15 lines) | 20.0 s / 46.0 s; the slowest line took 55.1 s |
+| Median time per stage | origin 0.7 s, GitHub 1.0 s, agent 16.0 s, synthesis 16.1 s, verifier 1.2 s |
+| Agent | ran on 5 lines, 9 tool calls; stopped: done 1, time budget 1, daily quota 2, and once on a Gemini 400 (a deadline under 10 s, now a time-budget stop) |
+| Claims removed by the checks | 0 over 13 written answers (27 claims) |
+| Abstention rate | 2/13 written answers (15%) |
+| Citation precision (judge `gemini-3.8-flash`) | 19/21 judged claims supported (90%), 2 partial, 0 unsupported; 6 claims not judged (judge 503s and timeouts) |
+| Model calls / tokens in, out, thinking | 36 / 62,029, 6,948, 1,162 |
+| Cost (paid-tier estimate; nothing was billed) | $0.0624 total, $0.0042 per line |
+| GitHub requests (no token) | 57 |
+
+Every judged claim, its cited excerpt and the judge's reason are in
+[eval/results/judge_check.csv](eval/results/judge_check.csv), with an empty `human` column for
+hand checks; the judge's precision is not yet checked against them.
+
+**No agent ablation: not valid yet.** The run without the agent
+([eval/live/live-20261211-212641.md](eval/live/live-20261211-212641.md)) started right after and
+ran out of daily quota: 12/15 lines returned evidence only. On the 3 lines both runs answered,
+the headlines matched; three lines say nothing about what the agent adds. The comparison table
+is in [eval/live/ablation-live-20261211-212436-vs-live-20261211-212641.md](eval/live/ablation-live-20261211-212436-vs-live-20261211-212641.md);
+a fair ablation needs both runs on a fresh daily quota.
 
 Free-tier caveats: Gemini's free tier has a daily request quota (it resets at midnight Pacific)
 and frequent 503s at peak load, so failures and fallbacks above reflect Google's load as much as

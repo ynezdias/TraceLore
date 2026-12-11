@@ -1,0 +1,42 @@
+{
+  "live-20261211-212436": {
+    "judge_model": "gemini-3.8-flash",
+    "answers_judged": 13,
+    "claims": 27,
+    "claims_judged": 21,
+    "claims_not_judged": 6,
+    "supported": 19,
+    "partial": 2,
+    "unsupported": 0,
+    "citation_precision": 0.9047619047619048,
+    "judge_models": {
+      "gemini-3.8-flash": 21
+    },
+    "judge_is_answer_model": 0,
+    "written_answers": 13,
+    "claims_removed": 0,
+    "claims_removed_per_answer": 0.0,
+    "abstained": 2,
+    "abstention_rate": 0.15384615384615385
+  },
+  "live-20261211-212641": {
+    "judge_model": "gemini-3.8-flash",
+    "answers_judged": 3,
+    "claims": 6,
+    "claims_judged": 2,
+    "claims_not_judged": 4,
+    "supported": 2,
+    "partial": 0,
+    "unsupported": 0,
+    "citation_precision": 1.0,
+    "judge_models": {
+      "gemini-3.8-flash": 2
+    },
+    "judge_is_answer_model": 0,
+    "written_answers": 3,
+    "claims_removed": 0,
+    "claims_removed_per_answer": 0.0,
+    "abstained": 0,
+    "abstention_rate": 0.0
+  }
+}
