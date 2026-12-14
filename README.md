@@ -1,5 +1,7 @@
 # TraceLore
 
+[![CI](https://github.com/ynezdias/TraceLore/actions/workflows/ci.yml/badge.svg)](https://github.com/ynezdias/TraceLore/actions/workflows/ci.yml)
+
 **Understand the code. Uncover the why.**
 
 TraceLore explains why any line of code exists. Select a line, and it traces the line back to the change that actually introduced it (skipping formatting, rename and lint commits), gathers the pull request, review comments and issues behind that change, and returns a short explanation where every claim is cited. When the history doesn't record a reason, it says so instead of guessing.
