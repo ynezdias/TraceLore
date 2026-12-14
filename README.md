@@ -98,7 +98,9 @@ cd backend && tracelore serve                               # API on http://loca
 cd frontend && npm install && npm run dev                   # UI on http://localhost:3000
 ```
 
-Or everything (Postgres, API, web) with Docker: `docker compose up --build`.
+Or everything (Postgres, API, web) with Docker: `docker compose up --build`. To put it online
+(API on Render, web app on Vercel, secrets as platform environment variables), see
+[DEPLOY.md](DEPLOY.md).
 
 ## Stack
 
@@ -110,7 +112,7 @@ Or everything (Postgres, API, web) with Docker: `docker compose up --build`.
 | Agent loop | LangGraph state graph with tool, time and token budgets |
 | API | FastAPI, Server-Sent Events, SQLAlchemy (SQLite locally, Postgres in Docker) |
 | Web | Next.js 16, React 19, TypeScript, Tailwind, Shiki |
-| Quality | pytest (148 tests, no network), ruff, ESLint, GitHub Actions |
+| Quality | pytest (149 tests, no network), ruff, ESLint, GitHub Actions |
 
 ## Repository layout
 
@@ -283,7 +285,7 @@ models and `--max-rpm 10`.
 | Agent | ran on 5 lines, 9 tool calls; stopped: done 1, time budget 1, daily quota 2, and once on a Gemini 400 (a deadline under 10 s, now a time-budget stop) |
 | Claims removed by the checks | 0 over 13 written answers (27 claims) |
 | Abstention rate | 2/13 written answers (15%) |
-| Citation precision (judge `gemini-3.8-flash`) | 19/21 judged claims supported (90%), 2 partial, 0 unsupported; 6 claims not judged (judge 503s and timeouts) |
+| Citation precision (judge `gemini-3.8-flash`) | 25/27 claims supported (92%), 2 partial, 0 unsupported (6 claims first hit judge 503s and timeouts and were judged on a rerun) |
 | Model calls / tokens in, out, thinking | 36 / 62,029, 6,948, 1,162 |
 | Cost (paid-tier estimate; nothing was billed) | $0.0624 total, $0.0042 per line |
 | GitHub requests (no token) | 57 |
@@ -297,7 +299,9 @@ hand checks; the judge's precision is not yet checked against them.
 ran out of daily quota: 12/15 lines returned evidence only. On the 3 lines both runs answered,
 the headlines matched; three lines say nothing about what the agent adds. The comparison table
 is in [eval/live/ablation-live-20261211-212436-vs-live-20261211-212641.md](eval/live/ablation-live-20261211-212436-vs-live-20261211-212641.md);
-a fair ablation needs both runs on a fresh daily quota.
+a fair ablation needs both runs on a fresh daily quota. A second attempt on 2026-12-14 (no-agent
+pass first) ran out of quota during the full pass (11/15 lines evidence only), so it is not
+published either.
 
 Free-tier caveats: Gemini's free tier has a daily request quota (it resets at midnight Pacific)
 and frequent 503s at peak load, so failures and fallbacks above reflect Google's load as much as

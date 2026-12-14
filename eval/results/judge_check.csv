@@ -1,4 +1,117 @@
 run,path,lines,answered_by,claim_n,claim,support,source_ids,cited_excerpt,judge_model,judge_verdict,judge_reason,human
+live-20261211-212641,src/flask/sansio/app.py,639-639,gemini-3.6-flash,0,The check was introduced so that view functions could disable or force-enable Flask's automatic OPTIONS handling.,direct,commit:3b31df81aecc,"[commit:3b31df81aecc] View functions can opt out of the default OPTIONS implementation: View functions can opt out of the default OPTIONS implementation
+
++
++        # starting with Flask 0.8 the view_func object can disable and
++        # force-enable the automatic options handling.
++        provide_automatic_options = getattr(view_func,
++            'provide_automatic_options', None)
++
++        if provide_automatic_options is None:
++            if 'OPTIONS' not in methods:
++                methods = tuple(methods) + ('OPTIONS',)
++                provide_automatic_options = True
++            else:
++                provide_automatic_options = False",,error,LLMUnavailable: Gemini gemini-3.8-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.,
+live-20261211-212641,src/flask/sansio/app.py,639-639,gemini-3.6-flash,1,The implementation block was later adjusted to fix how the provide_automatic_options override was evaluated when registering routes.,direct,commit:e82db2ca3a22 pr:5917,"[commit:e82db2ca3a22] fix provide_automatic_options override: fix provide_automatic_options override
+
+[pr:5917] fix provide_automatic_options override: `OPTIONS` is added correctly whenever `provide_automatic_options` is set. Previously, it was only added if the argument was not passed and was not set as an attribute; it could only be disabled, not enabled.
+
+Also cleans up the tests about options. Fixes some other tests that were inadvertently adding duplicate routes.
+
+fixes #5916",,error,LLMUnavailable: Gemini gemini-3.8-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.,
+live-20261211-212641,src/flask/cli.py,698-698,gemini-3.6-flash,0,"Issue #5628 reported that custom env file arguments (`-e file`) did not take precedence over default `.env` and `.flaskenv` files, requiring an update to env file loading precedence.",direct,issue:5628,"[issue:5628] dotenv file arg should take precedence over default dotenv files: As pointed out in #5532, `-e file` is loaded after the default `.env` and `.flaskenv` files, which means it won't override env vars that are set by the defaults. It will be a little tricky to track during CLI startup, but I think it should be possible to fix this so that precedence is: `os.environ` > `-e path` > `.env` > `.flaskenv`.",gemini-3.8-flash,supported,"Issue #5628 states that `-e file` was loaded after default `.env` and `.flaskenv` files and did not override them, proposing to update precedence so `-e path` takes precedence over `.env` and `.flaskenv`.",
+live-20261211-212641,src/flask/cli.py,698-698,gemini-3.6-flash,1,"Pull request #5630 updated `load_dotenv` to accept `load_defaults: bool = True` so that default files are loaded in addition to the specified path unless `load_defaults=False` is explicitly set, establishing the precedence `os.environ` > `-e path` > `.env` > `.flaskenv`.",direct,pr:5630 commit:2c3160304278,"[pr:5630] update env file precedence: Precedence is now `os.environ` > `-e path` > `.env` > `.flaskenv`; previously `-e path` was lowest precedence. `load_dotenv` now loads the default files in addition to the given path unless `load_defaults=False` is passed; previously only the given path or the defaults were loaded, not both. `ScriptInfo.load_dotenv_defaults` was added to track the setting between `FlaskGroup` and `_env_file_callback`. `_env_file_callback` only errors if a value was given for the option, so that it handles calling `load_dotenv` for all cases rather than loading defaults in `make_context`.
+
+fixes #5628
+
+[commit:2c3160304278] update env file precedence: update env file precedence
+
++def load_dotenv(
++    path: str | os.PathLike[str] | None = None, load_defaults: bool = True
++) -> bool:
++    """"""Load ""dotenv"" files to set environment variables. A given path takes
++    precedence over ``.env``, which takes precedence over ``.flaskenv``. After
++    loading and combining these files, values are only set if the key is not
++    already set in ``os.environ``.",gemini-3.8-flash,supported,"PR #5630 description and commit 2c3160304278 show `load_dotenv` was updated with `load_defaults: bool = True` to load default files in addition to the given path unless `load_defaults=False` is passed, establishing `os.environ` > `-e path` > `.env` > `.flaskenv` precedence.",
+live-20261211-212641,src/flask/debughelpers.py,23-23,gemini-3.6-flash,0,The commit adds `debughelpers` so Flask can alert developers when they forget to specify `enctype` on HTML forms.,direct,commit:2e022cb2727c,"[commit:2e022cb2727c] Added debughelpers.  Flask will now tell you if you forget enctype: Added debughelpers.  Flask will now tell you if you forget enctype
+
++# -*- coding: utf-8 -*-
++""""""
++    flask.debughelpers
++    ~~~~~~~~~~~~~~~~~~
++
++    Various helpers to make the development experience better.
++
++    :copyright: (c) 2011 by Armin Ronacher.
++    :license: BSD, see LICENSE for more details.
++""""""
++
++
++class DebugFilesKeyError(KeyError, AssertionError):
++    """"""Raised from request.files during debugging.  The idea is that it can
++    provide a better error message than just a generic KeyError/BadRequest.
++    """"""
++
++    def __init__(self, request, key):
++        form_matches = request.form.getlist(key)
++        buf = ['You tried to access the file ""%s"" in the request.files '
++               'dictionary but it does not exist.  The mimetype for the request '
++               'is ""%s"" instead of ""multipart/form-data"" which means that no '
++               'files were transmitted.  To fix this error you most likely have '
++               'to provide enctype=""multipart/form-data"" in your form.' %
++               (key, request.mimetype)]
++        if form_matches:
++            buf.append('\n\nThe browser instead most likely submitted the '
++                       'filenames in the form.  This was submitted: %s' %
++                       ', '.join('""%s""' % x for x in form_matches))
++        self.msg = ''.join(buf)
++
++    def __str__(self):
++        return self.msg
++
++
++def make_enctype_error_multidict(request):
++    """"""Since Flask 0.8 we're monkeypatching the files objec …",,error,LLMUnavailable: Gemini gemini-3.8-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.,
+live-20261211-212641,src/flask/debughelpers.py,23-23,gemini-3.6-flash,1,`DebugFilesKeyError` is raised from `request.files` during debugging to give a better error message than a generic KeyError or BadRequest.,direct,commit:2e022cb2727c,"[commit:2e022cb2727c] Added debughelpers.  Flask will now tell you if you forget enctype: Added debughelpers.  Flask will now tell you if you forget enctype
+
++# -*- coding: utf-8 -*-
++""""""
++    flask.debughelpers
++    ~~~~~~~~~~~~~~~~~~
++
++    Various helpers to make the development experience better.
++
++    :copyright: (c) 2011 by Armin Ronacher.
++    :license: BSD, see LICENSE for more details.
++""""""
++
++
++class DebugFilesKeyError(KeyError, AssertionError):
++    """"""Raised from request.files during debugging.  The idea is that it can
++    provide a better error message than just a generic KeyError/BadRequest.
++    """"""
++
++    def __init__(self, request, key):
++        form_matches = request.form.getlist(key)
++        buf = ['You tried to access the file ""%s"" in the request.files '
++               'dictionary but it does not exist.  The mimetype for the request '
++               'is ""%s"" instead of ""multipart/form-data"" which means that no '
++               'files were transmitted.  To fix this error you most likely have '
++               'to provide enctype=""multipart/form-data"" in your form.' %
++               (key, request.mimetype)]
++        if form_matches:
++            buf.append('\n\nThe browser instead most likely submitted the '
++                       'filenames in the form.  This was submitted: %s' %
++                       ', '.join('""%s""' % x for x in form_matches))
++        self.msg = ''.join(buf)
++
++    def __str__(self):
++        return self.msg
++
++
++def make_enctype_error_multidict(request):
++    """"""Since Flask 0.8 we're monkeypatching the files objec …",,error,LLMUnavailable: Gemini gemini-3.8-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.,
 live-20261211-212436,src/flask/sansio/app.py,639-639,gemini-3.6-flash,0,The line checking if `provide_automatic_options is None` was introduced so view functions could opt out of or enable Flask's default automatic OPTIONS handling.,direct,commit:3b31df81aecc,"[commit:3b31df81aecc] View functions can opt out of the default OPTIONS implementation: View functions can opt out of the default OPTIONS implementation
 
 +
@@ -208,7 +321,7 @@ Checklist:
 - [x] Add an entry in `CHANGES.rst` summarizing the change and linking to the issue.
 - [x] Add `.. versionchanged::` entries in any relevant code docs.
 - [x] Run `pre-commit` hooks and fix any issues.
-- [x] Run `pytest` and `tox`, no tests failed.",,error,LLMUnavailable: Gemini gemini-3.8-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.,
+- [x] Run `pytest` and `tox`, no tests failed.",gemini-3.8-flash,supported,"The commit and pull request descriptions explicitly state that the method picks out environment variables with a certain prefix and places them into the config without the prefix, noting that using environment variables to configure apps is now more popular than when Flask started.",
 live-20261211-212436,src/flask/config.py,126-126,gemini-3.6-flash,1,The prefix mechanism was designed to prevent environment variables from polluting the application's configuration namespace.,direct,commit:08a283af5efc pr:4479,"[commit:08a283af5efc] Allow loading of environment variables into the config: Allow loading of environment variables into the config
 
 This new method will pick out any environment variables with a certain
@@ -260,7 +373,7 @@ Checklist:
 - [x] Add an entry in `CHANGES.rst` summarizing the change and linking to the issue.
 - [x] Add `.. versionchanged::` entries in any relevant code docs.
 - [x] Run `pre-commit` hooks and fix any issues.
-- [x] Run `pytest` and `tox`, no tests failed.",,error,LLMUnavailable: Gemini gemini-3.8-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.,
+- [x] Run `pytest` and `tox`, no tests failed.",gemini-3.8-flash,supported,Both the commit message and PR description explicitly state: 'The prefix should ensure that the environment isn't polluted and the config isn't polluted by environment variables.',
 live-20261211-212436,src/flask/sessions.py,362-362,gemini-3.6-flash,0,"The line was touched in a commit fixing issue #4485 to ensure cookie attributes like HttpOnly (alongside existing parameters like domain, path, secure, and samesite) are correctly preserved when sending a deletion cookie for empty sessions.",direct,commit:b707bf443afe pr:4486 issue:4485,"[commit:b707bf443afe] Preserve HttpOnly flag when deleting session cookie: Preserve HttpOnly flag when deleting session cookie
 
 fixes #4485
@@ -615,7 +728,7 @@ live-20261211-212436,src/flask/debughelpers.py,23-23,gemini-3.6-flash,0,The `Deb
 +
 +
 +def make_enctype_error_multidict(request):
-+    """"""Since Flask 0.8 we're monkeypatching the files objec …",,error,LLMUnavailable: Gemini gemini-3.8-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.,
++    """"""Since Flask 0.8 we're monkeypatching the files objec …",gemini-3.8-flash,supported,The docstring of DebugFilesKeyError in the commit excerpt explicitly states: 'Raised from request.files during debugging. The idea is that it can provide a better error message than just a generic KeyError/BadRequest.',
 live-20261211-212436,src/flask/debughelpers.py,23-23,gemini-3.6-flash,1,"The commit and class docstring specifically aim to notify developers when an error is likely caused by forgetting to set `enctype=""multipart/form-data""` on their form.",direct,commit:2e022cb2727c,"[commit:2e022cb2727c] Added debughelpers.  Flask will now tell you if you forget enctype: Added debughelpers.  Flask will now tell you if you forget enctype
 
 +# -*- coding: utf-8 -*-
@@ -654,7 +767,7 @@ live-20261211-212436,src/flask/debughelpers.py,23-23,gemini-3.6-flash,1,"The com
 +
 +
 +def make_enctype_error_multidict(request):
-+    """"""Since Flask 0.8 we're monkeypatching the files objec …",,error,LLMUnavailable: Gemini gemini-3.8-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.,
++    """"""Since Flask 0.8 we're monkeypatching the files objec …",gemini-3.8-flash,supported,"The commit title ('Added debughelpers. Flask will now tell you if you forget enctype') and the exception message inside DebugFilesKeyError explicitly state that missing files are likely due to failing to provide enctype=""multipart/form-data"" on the form.",
 live-20261211-212436,src/flask/app.py,880-880,gemini-3.6-flash,0,"Initial type hints were added to Flask, including the signature for `handle_user_exception`, to make it easier for users to correctly use Flask.",direct,commit:77237093da25,"[commit:77237093da25] Add initial type hints: Add initial type hints
 
 This should make it easier for users to correctly use Flask. The hints
@@ -662,7 +775,7 @@ are from Quart.
 
 +    def handle_user_exception(
 +        self, e: Exception
-+    ) -> t.Union[HTTPException, ResponseReturnValue]:",,error,LLMTimeout: Gemini request timed out after 60s (DEADLINE_EXCEEDED; limit: 60s),
++    ) -> t.Union[HTTPException, ResponseReturnValue]:",gemini-3.8-flash,supported,"The commit message explicitly states 'Add initial type hints' and 'This should make it easier for users to correctly use Flask', and the diff shows adding the typed signature for `handle_user_exception`.",
 live-20261211-212436,src/flask/app.py,880-880,gemini-3.6-flash,1,The type hints added in this change were sourced from Quart.,direct,commit:77237093da25,"[commit:77237093da25] Add initial type hints: Add initial type hints
 
 This should make it easier for users to correctly use Flask. The hints
@@ -670,117 +783,4 @@ are from Quart.
 
 +    def handle_user_exception(
 +        self, e: Exception
-+    ) -> t.Union[HTTPException, ResponseReturnValue]:",,error,LLMTimeout: Gemini request timed out after 60s (DEADLINE_EXCEEDED; limit: 60s),
-live-20261211-212641,src/flask/sansio/app.py,639-639,gemini-3.6-flash,0,The check was introduced so that view functions could disable or force-enable Flask's automatic OPTIONS handling.,direct,commit:3b31df81aecc,"[commit:3b31df81aecc] View functions can opt out of the default OPTIONS implementation: View functions can opt out of the default OPTIONS implementation
-
-+
-+        # starting with Flask 0.8 the view_func object can disable and
-+        # force-enable the automatic options handling.
-+        provide_automatic_options = getattr(view_func,
-+            'provide_automatic_options', None)
-+
-+        if provide_automatic_options is None:
-+            if 'OPTIONS' not in methods:
-+                methods = tuple(methods) + ('OPTIONS',)
-+                provide_automatic_options = True
-+            else:
-+                provide_automatic_options = False",,error,LLMUnavailable: Gemini gemini-3.8-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.,
-live-20261211-212641,src/flask/sansio/app.py,639-639,gemini-3.6-flash,1,The implementation block was later adjusted to fix how the provide_automatic_options override was evaluated when registering routes.,direct,commit:e82db2ca3a22 pr:5917,"[commit:e82db2ca3a22] fix provide_automatic_options override: fix provide_automatic_options override
-
-[pr:5917] fix provide_automatic_options override: `OPTIONS` is added correctly whenever `provide_automatic_options` is set. Previously, it was only added if the argument was not passed and was not set as an attribute; it could only be disabled, not enabled.
-
-Also cleans up the tests about options. Fixes some other tests that were inadvertently adding duplicate routes.
-
-fixes #5916",,error,LLMUnavailable: Gemini gemini-3.8-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.,
-live-20261211-212641,src/flask/cli.py,698-698,gemini-3.6-flash,0,"Issue #5628 reported that custom env file arguments (`-e file`) did not take precedence over default `.env` and `.flaskenv` files, requiring an update to env file loading precedence.",direct,issue:5628,"[issue:5628] dotenv file arg should take precedence over default dotenv files: As pointed out in #5532, `-e file` is loaded after the default `.env` and `.flaskenv` files, which means it won't override env vars that are set by the defaults. It will be a little tricky to track during CLI startup, but I think it should be possible to fix this so that precedence is: `os.environ` > `-e path` > `.env` > `.flaskenv`.",gemini-3.8-flash,supported,"Issue #5628 states that `-e file` was loaded after default `.env` and `.flaskenv` files and did not override them, proposing to update precedence so `-e path` takes precedence over `.env` and `.flaskenv`.",
-live-20261211-212641,src/flask/cli.py,698-698,gemini-3.6-flash,1,"Pull request #5630 updated `load_dotenv` to accept `load_defaults: bool = True` so that default files are loaded in addition to the specified path unless `load_defaults=False` is explicitly set, establishing the precedence `os.environ` > `-e path` > `.env` > `.flaskenv`.",direct,pr:5630 commit:2c3160304278,"[pr:5630] update env file precedence: Precedence is now `os.environ` > `-e path` > `.env` > `.flaskenv`; previously `-e path` was lowest precedence. `load_dotenv` now loads the default files in addition to the given path unless `load_defaults=False` is passed; previously only the given path or the defaults were loaded, not both. `ScriptInfo.load_dotenv_defaults` was added to track the setting between `FlaskGroup` and `_env_file_callback`. `_env_file_callback` only errors if a value was given for the option, so that it handles calling `load_dotenv` for all cases rather than loading defaults in `make_context`.
-
-fixes #5628
-
-[commit:2c3160304278] update env file precedence: update env file precedence
-
-+def load_dotenv(
-+    path: str | os.PathLike[str] | None = None, load_defaults: bool = True
-+) -> bool:
-+    """"""Load ""dotenv"" files to set environment variables. A given path takes
-+    precedence over ``.env``, which takes precedence over ``.flaskenv``. After
-+    loading and combining these files, values are only set if the key is not
-+    already set in ``os.environ``.",gemini-3.8-flash,supported,"PR #5630 description and commit 2c3160304278 show `load_dotenv` was updated with `load_defaults: bool = True` to load default files in addition to the given path unless `load_defaults=False` is passed, establishing `os.environ` > `-e path` > `.env` > `.flaskenv` precedence.",
-live-20261211-212641,src/flask/debughelpers.py,23-23,gemini-3.6-flash,0,The commit adds `debughelpers` so Flask can alert developers when they forget to specify `enctype` on HTML forms.,direct,commit:2e022cb2727c,"[commit:2e022cb2727c] Added debughelpers.  Flask will now tell you if you forget enctype: Added debughelpers.  Flask will now tell you if you forget enctype
-
-+# -*- coding: utf-8 -*-
-+""""""
-+    flask.debughelpers
-+    ~~~~~~~~~~~~~~~~~~
-+
-+    Various helpers to make the development experience better.
-+
-+    :copyright: (c) 2011 by Armin Ronacher.
-+    :license: BSD, see LICENSE for more details.
-+""""""
-+
-+
-+class DebugFilesKeyError(KeyError, AssertionError):
-+    """"""Raised from request.files during debugging.  The idea is that it can
-+    provide a better error message than just a generic KeyError/BadRequest.
-+    """"""
-+
-+    def __init__(self, request, key):
-+        form_matches = request.form.getlist(key)
-+        buf = ['You tried to access the file ""%s"" in the request.files '
-+               'dictionary but it does not exist.  The mimetype for the request '
-+               'is ""%s"" instead of ""multipart/form-data"" which means that no '
-+               'files were transmitted.  To fix this error you most likely have '
-+               'to provide enctype=""multipart/form-data"" in your form.' %
-+               (key, request.mimetype)]
-+        if form_matches:
-+            buf.append('\n\nThe browser instead most likely submitted the '
-+                       'filenames in the form.  This was submitted: %s' %
-+                       ', '.join('""%s""' % x for x in form_matches))
-+        self.msg = ''.join(buf)
-+
-+    def __str__(self):
-+        return self.msg
-+
-+
-+def make_enctype_error_multidict(request):
-+    """"""Since Flask 0.8 we're monkeypatching the files objec …",,error,LLMUnavailable: Gemini gemini-3.8-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.,
-live-20261211-212641,src/flask/debughelpers.py,23-23,gemini-3.6-flash,1,`DebugFilesKeyError` is raised from `request.files` during debugging to give a better error message than a generic KeyError or BadRequest.,direct,commit:2e022cb2727c,"[commit:2e022cb2727c] Added debughelpers.  Flask will now tell you if you forget enctype: Added debughelpers.  Flask will now tell you if you forget enctype
-
-+# -*- coding: utf-8 -*-
-+""""""
-+    flask.debughelpers
-+    ~~~~~~~~~~~~~~~~~~
-+
-+    Various helpers to make the development experience better.
-+
-+    :copyright: (c) 2011 by Armin Ronacher.
-+    :license: BSD, see LICENSE for more details.
-+""""""
-+
-+
-+class DebugFilesKeyError(KeyError, AssertionError):
-+    """"""Raised from request.files during debugging.  The idea is that it can
-+    provide a better error message than just a generic KeyError/BadRequest.
-+    """"""
-+
-+    def __init__(self, request, key):
-+        form_matches = request.form.getlist(key)
-+        buf = ['You tried to access the file ""%s"" in the request.files '
-+               'dictionary but it does not exist.  The mimetype for the request '
-+               'is ""%s"" instead of ""multipart/form-data"" which means that no '
-+               'files were transmitted.  To fix this error you most likely have '
-+               'to provide enctype=""multipart/form-data"" in your form.' %
-+               (key, request.mimetype)]
-+        if form_matches:
-+            buf.append('\n\nThe browser instead most likely submitted the '
-+                       'filenames in the form.  This was submitted: %s' %
-+                       ', '.join('""%s""' % x for x in form_matches))
-+        self.msg = ''.join(buf)
-+
-+    def __str__(self):
-+        return self.msg
-+
-+
-+def make_enctype_error_multidict(request):
-+    """"""Since Flask 0.8 we're monkeypatching the files objec …",,error,LLMUnavailable: Gemini gemini-3.8-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.,
++    ) -> t.Union[HTTPException, ResponseReturnValue]:",gemini-3.8-flash,supported,The commit message states directly that 'The hints are from Quart.',

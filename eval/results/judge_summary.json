@@ -3,14 +3,14 @@
     "judge_model": "gemini-3.8-flash",
     "answers_judged": 13,
     "claims": 27,
-    "claims_judged": 21,
-    "claims_not_judged": 6,
-    "supported": 19,
+    "claims_judged": 27,
+    "claims_not_judged": 0,
+    "supported": 25,
     "partial": 2,
     "unsupported": 0,
-    "citation_precision": 0.9047619047619048,
+    "citation_precision": 0.9259259259259259,
     "judge_models": {
-      "gemini-3.8-flash": 21
+      "gemini-3.8-flash": 27
     },
     "judge_is_answer_model": 0,
     "written_answers": 13,
