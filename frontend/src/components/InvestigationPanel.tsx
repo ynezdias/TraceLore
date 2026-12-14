@@ -123,6 +123,18 @@ export default function InvestigationPanel({ id }: { id: string }) {
         )}
       </section>
 
+      {inv.recorded && (
+        <p className="rounded border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs text-indigo-900">
+          Recorded answer from {new Date(inv.recorded.at).toLocaleDateString()}: a real run, saved
+          so this demo line opens instantly without using the model quota. Select other lines for a
+          live answer.
+        </p>
+      )}
+      {inv.notice && (
+        <p className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          {inv.notice}
+        </p>
+      )}
       {inv.status === "failed" && (
         <p className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-800">
           The investigation failed: {inv.error}

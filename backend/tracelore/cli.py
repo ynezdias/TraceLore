@@ -397,6 +397,61 @@ def _print_timeline(timeline: list) -> None:
     console.print(table)
 
 
+@app.command(name="record-demo")
+def record_demo(
+    target: str = typer.Argument(..., help="FILE:LINE or FILE:START-END"),
+    url: str = typer.Option(..., "--url", help="The repo's GitHub URL, as the web app opens it"),
+    repo: Path = typer.Option(Path("."), exists=True, file_okay=False, help="Local clone"),
+    rev: str = typer.Option("HEAD", "--rev", help="Revision, as the demo button gives it"),
+    out: Path = typer.Option(Path("tracelore/api/demos"), help="Folder the API serves from"),
+) -> None:
+    """Record a real answer for a demo line; the web app then serves it at once, with no quota."""
+    from tracelore.api.demo import make_recording, recording_name
+    from tracelore.api.repos import RepoError, parse_repo_url
+    from tracelore.investigation import (
+        DEFAULT_QUESTION,
+        InvestigationError,
+        Options,
+        investigate,
+    )
+    from tracelore.llm import default_llm
+    from tracelore.metrics import metrics_record
+
+    path, start, end = _split_target(target)
+    try:
+        owner, name = parse_repo_url(url)
+    except RepoError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    llm = default_llm()
+    if llm is None:
+        console.print("[red]Not recorded:[/red] a demo answer needs a model (set GEMINI_API_KEY)")
+        raise typer.Exit(1)
+    try:
+        result = investigate(repo, path, start, end, rev=rev,
+                             options=Options(question=DEFAULT_QUESTION), llm=llm,
+                             github=GitHubClient.from_env(),
+                             on_step=lambda s: console.print(f"[dim]{s.at:>5.1f}s[/dim]  "
+                                                             f"{s.summary}"))
+    except (GitError, GitHubError, InvestigationError) as exc:
+        console.print(f"[red]error:[/red] {exc}")
+        raise typer.Exit(1) from exc
+    a = result.answer
+    if a.mode == "evidence_only":
+        console.print("[red]Not recorded:[/red] the model could not be used: "
+                      + " ".join(a.limitations))
+        raise typer.Exit(1)
+    repo_url = f"https://github.com/{owner}/{name}"
+    data = {**result.to_dict(), "metrics": metrics_record(result, source="record-demo",
+                                                          repo=repo_url)}
+    rec = make_recording(data, repo_url)
+    out.mkdir(parents=True, exist_ok=True)
+    saved = out / recording_name(rec)
+    saved.write_text(json.dumps(rec, indent=1) + "\n", encoding="utf-8")
+    kind = "abstained" if a.abstained else f"{len(a.claims)} cited claims"
+    console.print(f"{a.headline or a.summary} ({kind}, {result.duration_s:.1f}s)")
+    console.print(f"Saved {saved}")
+
+
 def _next_qid(questions: Path) -> str:
     questions.mkdir(parents=True, exist_ok=True)
     taken = {int(p.stem[1:]) for p in questions.glob("q[0-9]*.yaml") if p.stem[1:].isdigit()}

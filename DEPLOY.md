@@ -37,6 +37,12 @@ Keep both somewhere safe until step 1. Don't paste them into a file in this repo
 8. Check it: open `https://<your-api-url>/api/health` in the browser. You should see
    `"ok": true`. Then open `https://<your-api-url>/api/repositories`. After a minute or so,
    `pallets/flask` shows `"status": "ready"`.
+9. Check the daily limit counts the right address. In the `/api/health` page, find
+   `"demo"`. `"recordings"` should be `2` (the two demo buttons), and `"client_ip"` should be
+   your own public IP address (search the web for "what is my IP" to compare). If it shows a
+   different address, Render's proxies are counted wrong: under **tracelore-api →
+   Environment**, set `TRACELORE_PROXY_HOPS` to `2`, click **Save and deploy**, and check
+   again.
 
 ## 2. Web app on Vercel
 
@@ -64,14 +70,32 @@ Keep both somewhere safe until step 1. Don't paste them into a file in this repo
 
 Open the Vercel URL and click a **Try a demo** button. The first request after a quiet period
 can take about a minute: Render's free plan stops the API when it's idle and clones Flask
-again when it starts. A demo line opens with its file, then the answer streams in step by
-step, with claims, evidence and the timeline.
+again when it starts. A demo line opens with its file and its answer right away, with claims,
+evidence and the timeline, and a note that it is a recorded answer. Then select any other
+lines in Flask for a live answer, which streams in step by step.
+
+## Demo mode
+
+- **Demo buttons are instant and use no quota.** Each one is served from a recording of a real
+  run, kept in `backend/tracelore/api/demos/`. The answer says it's a recording and when it was
+  made. To record one again (it uses the model once):
+  `cd backend && tracelore record-demo src/flask/ctx.py:498 --url https://github.com/pallets/flask --repo ~/flask --rev 49943b5a94`,
+  then commit the file. A recording is only used for the same commit, lines and question.
+- **Live answers are limited per visitor.** Each visitor (IP address) gets
+  `TRACELORE_LIVE_ANSWERS_PER_DAY` live answers a day (5 in render.yaml; `0` turns the limit
+  off). After that they still get the evidence, without a written answer, and a message
+  saying live answers come back at midnight Pacific time. Counts are in memory, so a restart
+  clears them.
+- **When the Gemini quota runs out,** every answer is evidence-only with a message saying so,
+  and the API stops calling Gemini until the quota resets at midnight Pacific.
+  `/api/health` shows `"quota_used_up": true` meanwhile.
 
 ## Things to know
 
-- **Anyone with the URL can use your Gemini quota.** The free tier has a daily limit. If it
-  runs out, the app still works but shows evidence without a written answer until the quota
-  resets (midnight Pacific). Share the link with the people you want to try it.
+- **Anyone with the URL can use your Gemini quota**, up to 5 live answers each per day. The
+  free tier's daily limit is small (a few dozen requests; a live answer takes 2 to 7),
+  so a few visitors can use it up. The demo buttons keep working when it's gone. Share the link
+  with the people you want to try it.
 - **Google may use free-tier prompts to improve its products.** That's why only public
   repositories are allowed. A paid key avoids this: set `TRACELORE_GEMINI_TIER=paid` on Render.
 - **Nothing persists on the free plan.** Clones and the SQLite database live on the instance
@@ -90,5 +114,7 @@ step, with claims, evidence and the timeline.
 | `TRACELORE_MODEL` | `gemini-3.6-flash` | The answer model used in the README's live runs |
 | `TRACELORE_GEMINI_TIER` | `free` | Costs are logged as paid-tier estimates either way |
 | `TRACELORE_WORKERS` | `2` | Clones and investigations at once; the free plan has 512 MB of memory |
+| `TRACELORE_LIVE_ANSWERS_PER_DAY` | `5` | Live answers per visitor per day; `0` means no limit |
+| `TRACELORE_PROXY_HOPS` | `1` | Which `X-Forwarded-For` entry is the visitor (see step 1.9) |
 
 To run the same stack on your machine instead, see `docker compose up --build` in the README.

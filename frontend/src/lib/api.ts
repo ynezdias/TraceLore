@@ -104,6 +104,8 @@ export interface Investigation {
   usage: { input_tokens?: number; output_tokens?: number; cost_usd?: number } | null;
   duration_s: number | null;
   versions: Record<string, string> | null;
+  notice?: string | null; // e.g. today's live answers or the model quota are used up
+  recorded?: { at: string } | null; // a demo line's recorded answer, served without a model call
   steps: Step[];
 }
 

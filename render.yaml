@@ -27,3 +27,10 @@ services:
         value: free
       - key: TRACELORE_WORKERS
         value: "2"
+      # Demo mode (backend/tracelore/api/demo.py): live answers per visitor per day; past it,
+      # and once Gemini's daily quota is used up, answers are evidence-only with a notice.
+      # The demo buttons are served from recordings and don't count.
+      - key: TRACELORE_LIVE_ANSWERS_PER_DAY
+        value: "5"
+      - key: TRACELORE_PROXY_HOPS    # visitor IP = 1st X-Forwarded-For entry from the right
+        value: "1"

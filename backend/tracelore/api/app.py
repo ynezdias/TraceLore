@@ -9,6 +9,9 @@
   GET  /api/investigations/{id}/events  live step summaries (Server-Sent Events)
 
 TRACELORE_PRELOAD_REPOS (comma-separated GitHub URLs) registers and clones repos at startup.
+Demo mode (tracelore/api/demo.py): recorded answers for preset lines, a daily limit of live answers
+per visitor (TRACELORE_LIVE_ANSWERS_PER_DAY), and evidence-only answers once Gemini's daily quota
+is used up.
 Clones and investigations run on a small thread pool. Steps are written to the database as they
 happen, and the SSE endpoint streams them from there, so a page reload can replay the stream.
 """
@@ -41,6 +44,14 @@ from tracelore.api.db import (
     Repository,
     make_sessionmaker,
     now,
+)
+from tracelore.api.demo import (
+    LIMIT_NOTICE,
+    QUOTA_NOTICE,
+    LiveLimit,
+    QuotaGuard,
+    Recordings,
+    client_ip,
 )
 from tracelore.api.repos import (
     RepoError,
@@ -114,6 +125,21 @@ app.state.llm_factory = default_llm
 app.state.github_factory = GitHubClient.from_env
 app.state.clone_dir = Path(os.environ.get("TRACELORE_CLONE_DIR", ".tracelore/clones"))
 app.state.executor = ThreadPoolExecutor(max_workers=int(os.environ.get("TRACELORE_WORKERS", 4)))
+app.state.demos = None                        # recorded answers, loaded on first use
+app.state.live_limit = LiveLimit.from_env()
+app.state.quota = QuotaGuard()
+app.state.proxy_hops = int(os.environ.get("TRACELORE_PROXY_HOPS", 0))
+
+
+def demos() -> Recordings:
+    if app.state.demos is None:
+        app.state.demos = Recordings.load()
+    return app.state.demos
+
+
+def visitor(request: Request) -> str:
+    return client_ip(request.client.host if request.client else None,
+                     request.headers.get("x-forwarded-for"), app.state.proxy_hops)
 
 
 def sessions():
@@ -145,11 +171,16 @@ class RepoIn(BaseModel):
 
 
 @app.get("/api/health")
-def health() -> dict[str, Any]:
+def health(request: Request) -> dict[str, Any]:
     llm = app.state.llm_factory()
     body: dict[str, Any] = {"ok": True, "version": __version__,
                             "llm": "off" if llm is None else getattr(llm, "provider", "unknown"),
-                            "github_token": bool(os.environ.get("GITHUB_TOKEN"))}
+                            "github_token": bool(os.environ.get("GITHUB_TOKEN")),
+                            "demo": {"recordings": len(demos()),
+                                     "live_answers_per_day": app.state.live_limit.per_day or None,
+                                     "quota_used_up": app.state.quota.exhausted(),
+                                     # the address the daily limit counts (check it after a deploy)
+                                     "client_ip": visitor(request)}}
     if llm is not None:
         config = model_config()
         body.update(models={"answer": config.model, "verifier": config.verifier_model},
@@ -249,7 +280,7 @@ class InvestigationIn(BaseModel):
 
 
 @app.post("/api/investigations")
-def start_investigation(body: InvestigationIn) -> dict[str, Any]:
+def start_investigation(body: InvestigationIn, request: Request) -> dict[str, Any]:
     repo = _ready_repo(body.repo_id)
     try:
         sha, _ = read_selection(Path(repo.clone_path), body.sha, body.path, body.start_line,
@@ -259,14 +290,54 @@ def start_investigation(body: InvestigationIn) -> dict[str, Any]:
     inv = Investigation(id=str(uuid.uuid4()), repo_id=repo.id, sha=sha, path=body.path,
                         start_line=body.start_line, end_line=body.end_line,
                         question=body.question.strip() or DEFAULT_QUESTION)
+    recording = demos().find(repo.url, sha, inv.path, inv.start_line, inv.end_line, inv.question)
+    if recording is not None:
+        _replay(inv, recording)
+        return {"id": inv.id, "status": "done", "sha": sha, "recorded": True}
+    notice = None
+    if app.state.quota.exhausted():
+        notice = QUOTA_NOTICE
+    elif app.state.llm_factory() is not None and not app.state.live_limit.take(visitor(request)):
+        notice = LIMIT_NOTICE.format(n=app.state.live_limit.per_day)
     with sessions()() as s:
         s.add(inv)
         s.commit()
-    app.state.executor.submit(_investigation_job, inv.id)
-    return {"id": inv.id, "status": inv.status, "sha": sha}
+    app.state.executor.submit(_investigation_job, inv.id, notice)
+    return {"id": inv.id, "status": inv.status, "sha": sha, "notice": notice}
 
 
-def _investigation_job(inv_id: str) -> None:
+def _store_step(inv_id: str, step: dict[str, Any]) -> None:
+    detail = dict(step.get("detail") or {})
+    with sessions()() as s:
+        s.add(AgentStep(investigation_id=inv_id, seq=step["seq"], phase=step["phase"],
+                        tool=detail.get("tool"), input_json=detail.get("input"),
+                        summary=step["summary"], detail=detail,
+                        status=detail.get("status", "ok"),
+                        duration_ms=detail.get("duration_ms"), at=step["at"]))
+        s.commit()
+
+
+def _store_evidence(s: Any, inv_id: str, evidence: list[dict[str, Any]]) -> None:
+    for e in evidence:
+        d = dict(e)
+        d["ref"] = d.pop("id")
+        s.add(EvidenceRow(investigation_id=inv_id, **d))
+
+
+def _replay(inv: Investigation, recording: dict[str, Any]) -> None:
+    """Serve a recorded answer: instant, and no model or GitHub calls."""
+    data = {**recording["result"], "recorded": {"at": recording["recorded_at"]}}
+    inv.status, inv.answer_json, inv.result_json = "done", data["answer"], data
+    inv.versions, inv.finished_at = data.get("versions"), now()
+    with sessions()() as s:
+        s.add(inv)
+        _store_evidence(s, inv.id, data.get("evidence", []))
+        s.commit()
+    for step in data.get("steps", []):
+        _store_step(inv.id, step)
+
+
+def _investigation_job(inv_id: str, notice: str | None = None) -> None:
     with sessions()() as s:
         inv = s.get(Investigation, inv_id)
         repo = s.get(Repository, inv.repo_id)
@@ -277,20 +348,20 @@ def _investigation_job(inv_id: str) -> None:
         rev, question = inv.sha, inv.question
 
     def on_step(step: Step) -> None:
-        detail = dict(step.detail)
-        with sessions()() as s:
-            s.add(AgentStep(investigation_id=inv_id, seq=step.seq, phase=step.phase,
-                            tool=detail.get("tool"), input_json=detail.get("input"),
-                            summary=step.summary, detail=detail,
-                            status=detail.get("status", "ok"),
-                            duration_ms=detail.get("duration_ms"), at=step.at))
-            s.commit()
+        _store_step(inv_id, asdict(step))
 
     try:
+        # Past the visitor's daily limit or Gemini's daily quota: evidence only, with a notice.
+        llm = None if notice else app.state.llm_factory()
+        if llm is not None:
+            llm = app.state.quota.wrap(llm)
         result = investigate(*args, rev=rev, options=Options(question=question),
-                             llm=app.state.llm_factory(), github=app.state.github_factory(),
-                             on_step=on_step)
+                             llm=llm, github=app.state.github_factory(), on_step=on_step)
         data = result.to_dict()
+        if llm is not None and llm.tripped:
+            notice = QUOTA_NOTICE
+        if notice:
+            data["notice"] = notice
         # The same record goes on the investigation and into .tracelore/metrics.jsonl.
         data["metrics"] = metrics_record(result, source="api", repo=repo_url)
         log_metrics(data["metrics"])
@@ -298,10 +369,7 @@ def _investigation_job(inv_id: str) -> None:
             inv = s.get(Investigation, inv_id)
             inv.status, inv.answer_json, inv.result_json = "done", data["answer"], data
             inv.versions, inv.finished_at = result.versions, now()
-            for e in result.evidence:
-                d = asdict(e)
-                d["ref"] = d.pop("id")
-                s.add(EvidenceRow(investigation_id=inv_id, **d))
+            _store_evidence(s, inv_id, [asdict(e) for e in result.evidence])
             s.commit()
     except Exception as exc:  # noqa: BLE001 - any failure must end the stream, not hang it
         with sessions()() as s:
@@ -323,7 +391,8 @@ def get_investigation(inv_id: str) -> dict[str, Any]:
             "answer": inv.answer_json, "evidence": result.get("evidence", []),
             "origin": result.get("origin"), "usage": result.get("usage"),
             "duration_s": result.get("duration_s"), "metrics": result.get("metrics"),
-            "versions": inv.versions,
+            "versions": inv.versions, "notice": result.get("notice"),
+            "recorded": result.get("recorded"),
             "steps": [st.to_dict() for st in steps]}
 
 

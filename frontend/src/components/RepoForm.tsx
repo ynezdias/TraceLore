@@ -14,11 +14,11 @@ const DEMOS = [
     rev: "54e05a28",
   },
   {
-    label: "Flask: when are automatic OPTIONS added?",
+    label: "Flask: why reset the app context after teardown?",
     url: "https://github.com/pallets/flask",
-    path: "src/flask/sansio/app.py",
-    lines: "639-639",
-    rev: "49943b5a",
+    path: "src/flask/ctx.py",
+    lines: "498-498",
+    rev: "49943b5a94",
   },
 ];
 
