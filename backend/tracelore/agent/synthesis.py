@@ -216,7 +216,8 @@ def build_timeline(origin: Origin, evidence: list[Evidence]) -> list[TimelineEve
     for s in origin.skipped:
         events.append(TimelineEvent(date=s.commit.date, kind="skipped",
                                     event=f"{s.commit.subject} (skipped: {s.verdict.reason})"))
-    events.sort(key=lambda t: t.date)
+    # Dates are days: on the same day, an earlier version of the text comes before the origin.
+    events.sort(key=lambda t: (t.date, t.kind != "earlier"))
     return events
 
 

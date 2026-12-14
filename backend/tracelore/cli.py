@@ -340,6 +340,7 @@ def ask(
                           else "[yellow]inferred[/yellow]",
                           "\n".join(f"{i} {by_id[i].url}" for i in c.source_ids))
         console.print(table)
+    _print_timeline(a.timeline)
     for item in a.limitations:
         console.print(f"[yellow]Limitation:[/yellow] {item}")
     for r in a.removed_claims:
@@ -374,6 +375,26 @@ def ask(
         data = {**result.to_dict(), "metrics": record}
         json_out.write_text(json.dumps(data, indent=2), encoding="utf-8")
         console.print(f"[dim]Saved {json_out}[/dim]")
+
+
+TIMELINE_STYLE = {"origin": "bold green", "earlier": "cyan", "restructured": "magenta",
+                  "modified": "yellow", "reverted": "red", "skipped": "dim"}
+
+
+def _print_timeline(timeline: list) -> None:
+    """Oldest first, as the web UI shows it: where the text was first written, the origin,
+    block changes and later edits, with the evidence ID behind each event."""
+    if not timeline:
+        return
+    table = Table(title="Timeline", title_justify="left")
+    for col in ("Date", "Kind", "Event", "Source"):
+        table.add_column(col, overflow="fold")
+    for t in timeline:
+        style = TIMELINE_STYLE.get(t.kind, "")
+        kind = f"[{style}]{t.kind}[/{style}]" if style else t.kind
+        event = f"[dim]{t.event}[/dim]" if t.kind == "skipped" else t.event
+        table.add_row(t.date, kind, event, ", ".join(t.source_ids))
+    console.print(table)
 
 
 def _next_qid(questions: Path) -> str:

@@ -220,3 +220,22 @@ def test_no_pr_note_points_to_block_change_pr(make_repo, tmp_path):
     assert ("pr:9", "restructured_in") in [(e.id, e.relation) for e in report.evidence]
     assert any("block-change" in n for n in report.notes)
     assert not any("only discussion on record" in n for n in report.notes)
+
+
+def test_ask_prints_the_timeline_with_the_earlier_version(make_repo, monkeypatch, tmp_path):
+    from typer.testing import CliRunner
+
+    from tracelore import cli
+
+    monkeypatch.setenv("TRACELORE_METRICS_FILE", str(tmp_path / "metrics.jsonl"))
+    r = make_repo()
+    written = r.commit({"app.py": "def f(x):\n    if x:\n        a()\n    b(x, retries=3)\n"},
+                       "Add b with retries")
+    moved = r.commit({"app.py": "def f(x):\n    if x:\n        a()\n        b(x, retries=3)\n"},
+                     "Only call b when x is set")
+    res = CliRunner().invoke(cli.app, ["ask", "app.py:4", "--repo", str(r.root),
+                                       "--no-llm", "--no-github"], terminal_width=200)
+    assert res.exit_code == 0, res.output
+    timeline = res.output[res.output.index("Timeline"):]
+    assert f"commit:{written[:12]}" in timeline and f"commit:{moved[:12]}" in timeline
+    assert timeline.index("earlier") < timeline.index("origin")
