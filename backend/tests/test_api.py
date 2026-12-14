@@ -169,3 +169,15 @@ def test_health_explains_evidence_only_mode_when_no_key_is_set(client, monkeypat
     api.app.state.llm_factory = default_llm
     body = client.get("/api/health").json()
     assert body["llm"] == "off" and body["warning"] == NO_PROVIDER_NOTICE
+
+
+def test_repos_in_preload_list_are_cloned_at_startup(client, monkeypatch):
+    cloned = []
+    monkeypatch.setattr(api, "clone_or_update",
+                        lambda owner, name, dest: cloned.append((owner, name)) or ("main", "abc"))
+    monkeypatch.setenv("TRACELORE_PRELOAD_REPOS", "https://github.com/pallets/flask, ftp://x")
+    with TestClient(api.app) as c:                   # runs the startup hook
+        repos = c.get("/api/repositories").json()
+    assert cloned == [("pallets", "flask")]          # the bad URL is refused, not fatal
+    assert [(r["owner"], r["name"], r["status"]) for r in repos] == [("pallets", "flask",
+                                                                       "ready")]

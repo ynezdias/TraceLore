@@ -8,6 +8,7 @@
   GET  /api/investigations/{id}       status, answer and evidence
   GET  /api/investigations/{id}/events  live step summaries (Server-Sent Events)
 
+TRACELORE_PRELOAD_REPOS (comma-separated GitHub URLs) registers and clones repos at startup.
 Clones and investigations run on a small thread pool. Steps are written to the database as they
 happen, and the SSE endpoint streams them from there, so a page reload can replay the stream.
 """
@@ -82,7 +83,22 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         warning = str(exc)
     if warning and not llm_disabled():
         log.warning(warning)
+    preload_repos()
     yield
+
+
+def preload_repos() -> list[str]:
+    """Register and clone the repos in TRACELORE_PRELOAD_REPOS (comma-separated GitHub URLs)
+    at startup, so a demo deploy opens with them ready. Same checks as POST /api/repositories:
+    public github.com repos only."""
+    started = []
+    for url in filter(None, (u.strip() for u in
+                             os.environ.get("TRACELORE_PRELOAD_REPOS", "").split(","))):
+        try:
+            started.append(add_repository(RepoIn(url=url))["id"])
+        except HTTPException as exc:
+            log.warning("Not preloading %s: %s", url, exc.detail)
+    return started
 
 
 app = FastAPI(title="TraceLore", version=__version__, lifespan=lifespan)

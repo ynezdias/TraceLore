@@ -1,0 +1,29 @@
+# Render Blueprint for the TraceLore API (see DEPLOY.md). The web app is deployed on Vercel.
+# Secrets are `sync: false`: Render asks for their values when the Blueprint is created and
+# stores them as environment variables. They are never in this file or in the repository.
+services:
+  - type: web
+    name: tracelore-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      # Secrets: entered in the Render dashboard
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GITHUB_TOKEN          # fine-grained, public repositories, read-only
+        sync: false
+      - key: TRACELORE_CORS_ORIGINS  # the Vercel URL, e.g. https://tracelore.vercel.app
+        sync: false
+      # Settings
+      - key: TRACELORE_PRELOAD_REPOS
+        value: https://github.com/pallets/flask
+      - key: TRACELORE_MODEL
+        value: gemini-3.6-flash
+      - key: TRACELORE_GEMINI_TIER
+        value: free
+      - key: TRACELORE_WORKERS
+        value: "2"
