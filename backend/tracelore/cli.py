@@ -652,6 +652,106 @@ def bench_live(
     console.print(f"[dim]Saved {out / f'live-{stamp}.json'}[/dim]")
 
 
+@bench.command("live-pairs")
+def bench_live_pairs(
+    lines: Path = typer.Argument(..., exists=True, dir_okay=False,
+                                 help="File of path:start[-end] targets, one per line"),
+    state: Path = typer.Option(..., "--state", help="Progress file; run again with the same "
+                                                    "file to continue after a quota stop"),
+    repo: Path = typer.Option(Path("."), "--repo", help="Local clone"),
+    rev: str = typer.Option("HEAD", "--rev", help="Revision to investigate at (pin it)"),
+    out: Path = typer.Option(Path("../eval/live"), help="Where to write the two runs"),
+    max_rpm: float = typer.Option(0, "--max-rpm", help="At most this many live model calls "
+                                                      "per minute (free tiers); 0 = no limit"),
+    finish: bool = typer.Option(False, "--finish", help="Write the two runs from the pairs "
+                                                        "done so far, without running more"),
+) -> None:
+    """Paired ablation: each line runs without the agent, then with it, back to back, so a quota
+    cutoff never leaves a line in one run only. Exits with code 3 at a quota stop; rerun with
+    the same --state after the quota resets. When every line has a pair (or with --finish),
+    writes live-<time>-noagent.json and live-<time>-full.json with the complete pairs only;
+    compare them with `bench compare`."""
+    from tracelore.evaluation.live import live_markdown, load_targets, run_pairs, summarize
+    from tracelore.git_engine.git import run_git
+    from tracelore.github.linking import repo_slug
+    from tracelore.llm import RateLimitedLLM, make_llm, model_config
+    from tracelore.metrics import log_metrics
+
+    models = model_config()
+    versions = models.as_versions()
+    repo = repo.expanduser()
+    rev_sha = run_git(repo, ["rev-parse", "--verify", f"{rev}^{{commit}}"]).strip()
+    slug = repo_slug(repo)
+    url = f"https://github.com/{slug}" if slug else str(repo)
+    targets = load_targets(lines)
+    data = (json.loads(state.read_text(encoding="utf-8")) if state.exists() else
+            {"repo": url, "rev": rev_sha, "versions": versions, "max_rpm": max_rpm,
+             "lines_file": str(lines), "targets": [list(t) for t in targets], "pairs": []})
+    for key, now_value in (("rev", rev_sha), ("versions", versions),
+                           ("targets", [list(t) for t in targets])):
+        if data[key] != now_value:
+            console.print(f"[red]error:[/red] {state} was started with a different {key}; "
+                          f"pairs must share lines, revision and models")
+            raise typer.Exit(1)
+
+    def save(d: dict[str, Any]) -> None:
+        state.parent.mkdir(parents=True, exist_ok=True)
+        state.write_text(json.dumps(d, indent=2), encoding="utf-8")
+
+    complete = len(data["pairs"]) == len(targets)
+    if not finish and not complete:
+        if models.provider in ("fake", "none"):
+            console.print("[red]error:[/red] a live run needs GEMINI_API_KEY or "
+                          "ANTHROPIC_API_KEY.")
+            raise typer.Exit(1)
+        llm = make_llm(models)
+        if max_rpm > 0:
+            llm = RateLimitedLLM(llm, max_rpm)
+        console.print(f"Paired run: {len(data['pairs'])} of {len(targets)} pairs done; answers "
+                      f"{models.model}, verifier {models.verifier_model}, fallbacks "
+                      f"{', '.join(models.fallbacks) or 'none'}")
+
+        def show(rec: dict[str, Any]) -> None:
+            log_metrics(rec)
+            what = "cited" if rec.get("cited") else rec["mode"]
+            console.print(f"  {'full' if rec.get('use_agent') else 'no agent':<9}"
+                          f"{rec.get('path')}:{rec['lines'][0]:<6} {what} "
+                          f"{rec['total_ms'] / 1000:.1f}s {rec.get('error') or ''}")
+
+        complete = run_pairs(repo, rev_sha, targets, data, llm=llm,
+                             github=GitHubClient.from_env(), repo_url=url, save=save,
+                             on_record=show)
+        save(data)
+    pairs = data["pairs"]
+    console.print(f"{len(pairs)} of {len(targets)} pairs complete")
+    if not complete and not finish:
+        console.print("Stopped at the daily quota; the unfinished pair was dropped. Run again "
+                      "with the same --state after the quota resets.")
+        raise typer.Exit(3)
+    if not pairs:
+        raise typer.Exit(1)
+    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+    dates = sorted({p["date"] for p in pairs})
+    out.mkdir(parents=True, exist_ok=True)
+    for key, agent in (("no_agent", False), ("full", True)):
+        records = [p[key] for p in pairs]
+        name = f"live-{stamp}-{'full' if agent else 'noagent'}"
+        summary = summarize(records)
+        (out / f"{name}.json").write_text(json.dumps(
+            {"created_at": stamp, "repo": url, "rev": rev_sha, "max_rpm": data["max_rpm"],
+             "use_agent": agent, "lines_file": data["lines_file"], "versions": versions,
+             "paired": {"state": state.name, "pairs": len(pairs), "of": len(targets),
+                        "dates": dates},
+             "summary": summary, "records": records}, indent=2), encoding="utf-8")
+        md = live_markdown(summary, records, versions=versions, repo=url, rev=rev_sha,
+                           created_at=stamp, max_rpm=data["max_rpm"])
+        md = md.replace("\n\n", f"\n\nPaired run: {len(pairs)} of {len(targets)} lines, each "
+                                f"run without and with the agent back to back, on "
+                                f"{', '.join(dates)}.\n\n", 1)
+        (out / f"{name}.md").write_text(md, encoding="utf-8")
+        console.print(f"[dim]Saved {out / name}.json[/dim]")
+
+
 @bench.command("origin-time")
 def bench_origin_time(
     lines: Path = typer.Argument(..., exists=True, dir_okay=False,

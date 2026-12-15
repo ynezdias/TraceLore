@@ -130,3 +130,79 @@ def test_formatting_never_flatters():
     assert floor_pct(2 / 3) == "66%" and floor_pct(0.29) == "29%" and floor_pct(1.0) == "100%"
     assert _fmt(2 / 3, "pct") == "66%" and _fmt(27.21, "s") == "27.3s"
     assert _fmt(0.00121, "usd") == "$0.0013" and _fmt(None, "pct") == "–"
+
+
+def test_paired_runs_drop_a_half_pair_at_the_quota_and_continue_later(make_repo, tmp_path):
+    from tracelore.evaluation.live import hit_daily_quota, run_pairs
+    from tracelore.gemini import QuotaExhausted
+
+    r, _, gh = _documented_repo(make_repo, tmp_path)
+    targets = [("client.py", 1, 1), ("client.py", 2, 2)]
+
+    def budget(n):
+        left = [n]
+
+        def handler(params):
+            left[0] -= 1
+            if left[0] < 0:
+                raise QuotaExhausted("Gemini daily quota used up; it resets at midnight Pacific")
+            return _answering_llm(params)
+        return ScriptedLLM(handler=handler)
+
+    state, saves = {}, []
+    # A pair takes 4 calls (answer + verifier, without then with the agent): the second
+    # pair's agent run hits the quota.
+    assert not run_pairs(r.root, "HEAD", targets, state, llm=budget(6), github=gh,
+                         save=lambda s: saves.append(len(s["pairs"])), today=lambda: "day1")
+    assert [p["target"] for p in state["pairs"]] == [["client.py", 1, 1]]
+    assert state["quota_stops"] == [{"date": "day1", "target": ["client.py", 2, 2],
+                                     "run": "full"}]
+    pair = state["pairs"][0]
+    assert not pair["no_agent"]["use_agent"] and pair["full"]["use_agent"]
+    assert not hit_daily_quota(pair["full"]) and saves == [1, 1]
+
+    assert run_pairs(r.root, "HEAD", targets, state, llm=budget(99), github=gh,
+                     today=lambda: "day2")
+    assert [(p["target"][1], p["date"]) for p in state["pairs"]] == [(1, "day1"), (2, "day2")]
+    assert all(p["no_agent"]["cited"] and p["full"]["cited"] for p in state["pairs"])
+
+
+def test_live_pairs_writes_two_runs_from_complete_pairs_only(make_repo, tmp_path):
+    import json
+
+    from typer.testing import CliRunner
+
+    from tracelore import cli
+    from tracelore.evaluation.live import run_pairs
+    from tracelore.llm import model_config
+
+    r, _, gh = _documented_repo(make_repo, tmp_path)
+    (tmp_path / "lines.txt").write_text("client.py:1\nclient.py:2\n", encoding="utf-8")
+    sha = r._git("rev-parse", "HEAD").strip()
+    state = {"repo": "https://github.com/a/b", "rev": sha, "max_rpm": 0,
+             "versions": model_config().as_versions(), "lines_file": "lines.txt",
+             "targets": [["client.py", 1, 1], ["client.py", 2, 2]]}
+    run_pairs(r.root, sha, [("client.py", 1, 1)], state,
+              llm=ScriptedLLM(handler=_answering_llm), github=gh, today=lambda: "2026-12-15")
+    (tmp_path / "state.json").write_text(json.dumps(state), encoding="utf-8")
+
+    args = ["bench", "live-pairs", str(tmp_path / "lines.txt"), "--state",
+            str(tmp_path / "state.json"), "--repo", str(r.root), "--rev", sha,
+            "--out", str(tmp_path / "out")]
+    res = CliRunner().invoke(cli.app, [*args, "--finish"], terminal_width=200)
+    assert res.exit_code == 0, res.output
+    runs = {p.name.rsplit("-", 1)[1]: json.loads(p.read_text(encoding="utf-8"))
+            for p in (tmp_path / "out").glob("*.json")}
+    assert set(runs) == {"noagent.json", "full.json"}
+    for name, run in runs.items():
+        assert run["use_agent"] == (name == "full.json")
+        assert run["paired"] == {"state": "state.json", "pairs": 1, "of": 2,
+                                 "dates": ["2026-12-15"]}
+        assert [rec["lines"] for rec in run["records"]] == [[1, 1]]
+    md = next((tmp_path / "out").glob("*-full.md")).read_text(encoding="utf-8")
+    assert "Paired run: 1 of 2 lines" in md
+
+    other = tmp_path / "other.txt"
+    other.write_text("client.py:3\n", encoding="utf-8")
+    res = CliRunner().invoke(cli.app, ["bench", "live-pairs", str(other), *args[3:], "--finish"])
+    assert res.exit_code == 1 and "different targets" in res.output

@@ -79,6 +79,48 @@ def run_live(repo: Path | str, rev: str, targets: list[tuple[str, int, int]], *,
     return records
 
 
+def hit_daily_quota(rec: dict[str, Any]) -> bool:
+    """The run stopped at the model's daily quota somewhere (agent, answer or verifier)."""
+    text = " ".join([rec.get("error") or "", rec.get("agent_stop") or "",
+                     *(rec.get("limitations") or [])])
+    return "daily quota" in text.lower()
+
+
+def run_pairs(repo: Path | str, rev: str, targets: list[tuple[str, int, int]],
+              state: dict[str, Any], *, llm: LLM, github: GitHubClient | None,
+              repo_url: str = "", save: Callable[[dict[str, Any]], None] | None = None,
+              on_record: Callable[[dict[str, Any]], None] | None = None,
+              today: Callable[[], str] | None = None) -> bool:
+    """Paired ablation: each line without the agent, then with it, back to back, so both runs
+    of a line see the same model conditions. A pair is kept only if neither run hit the daily
+    quota; at a quota stop the half-done pair is dropped and this returns False, to be called
+    again with the same `state` once the quota resets. Returns True when every line has a pair.
+    `state["pairs"]` holds the finished pairs; `save` is called after each one."""
+    import datetime as _dt
+
+    today = today or (lambda: _dt.datetime.now(_dt.UTC).date().isoformat())
+    pairs = state.setdefault("pairs", [])
+    done = {tuple(p["target"]) for p in pairs}
+    for target in targets:
+        if tuple(target) in done:
+            continue
+        pair: dict[str, Any] = {"target": list(target), "date": today()}
+        for key, agent in (("no_agent", False), ("full", True)):
+            [rec] = run_live(repo, rev, [target], llm=llm, github=github, repo_url=repo_url,
+                             use_agent=agent, on_record=on_record)
+            if hit_daily_quota(rec):
+                state.setdefault("quota_stops", []).append(
+                    {"date": today(), "target": list(target), "run": key})
+                if save:
+                    save(state)
+                return False
+            pair[key] = rec
+        pairs.append(pair)
+        if save:
+            save(state)
+    return True
+
+
 def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
     n = len(records)
     done = [r for r in records if r["mode"] != "error"]
