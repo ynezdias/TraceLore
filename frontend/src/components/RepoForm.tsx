@@ -5,14 +5,9 @@ import { useEffect, useState } from "react";
 
 import { api, ApiError } from "@/lib/api";
 
+// Only lines with a recorded answer in backend/tracelore/api/demos/, so no demo button
+// waits on a live model.
 const DEMOS = [
-  {
-    label: "Flask: why pass request.environ here?",
-    url: "https://github.com/pallets/flask",
-    path: "src/flask/app.py",
-    lines: "1186-1187",
-    rev: "54e05a28",
-  },
   {
     label: "Flask: why reset the app context after teardown?",
     url: "https://github.com/pallets/flask",

@@ -1,0 +1,514 @@
+{
+ "kind": "tracelore-demo-recording",
+ "repo": "https://github.com/pallets/flask",
+ "sha": "49943b5a94413a530761350f04e896f76e8d620e",
+ "path": "src/flask/ctx.py",
+ "start_line": 498,
+ "end_line": 498,
+ "question": "Why does this code exist?",
+ "recorded_at": "2026-12-15T14:10:29+00:00",
+ "result": {
+  "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+  "path": "src/flask/ctx.py",
+  "start": 498,
+  "end": 498,
+  "question": "Why does this code exist?",
+  "answer": {
+   "summary": "This line resets the application context token using a context variable when popping the context. It was introduced to merge the separate application and request contexts into a single unified context class.",
+   "abstained": false,
+   "headline": "Documented rationale",
+   "origin": {
+    "commit": "commit:c2705ffd9ce1",
+    "skipped": [],
+    "structural": [
+     "commit:fbb6f0bc4c60 (re-indented into a different block)"
+    ]
+   },
+   "timeline": [
+    {
+     "date": "2010-07-02",
+     "event": "in with the new. i have the bits in places where i think they should be, now i just need to work on the import scheme layout",
+     "source_ids": [
+      "commit:d0dc89ea8021"
+     ],
+     "kind": "earlier"
+    },
+    {
+     "date": "2021-04-24",
+     "event": "Add initial type hints",
+     "source_ids": [
+      "commit:77237093da25"
+     ],
+     "kind": "earlier"
+    },
+    {
+     "date": "2023-04-20",
+     "event": "add __future__ annotations",
+     "source_ids": [
+      "commit:44ffe6c6d6c9"
+     ],
+     "kind": "earlier"
+    },
+    {
+     "date": "2023-08-20",
+     "event": "Pass the request ctx rather than use the globals in the app",
+     "source_ids": [
+      "pr:5229"
+     ],
+     "kind": "issue"
+    },
+    {
+     "date": "2024-11-13",
+     "event": "merge app and request contexts into a single context",
+     "source_ids": [
+      "issue:5639"
+     ],
+     "kind": "issue"
+    },
+    {
+     "date": "2025-09-12",
+     "event": "merge app and request context",
+     "source_ids": [
+      "commit:c2705ffd9ce1"
+     ],
+     "kind": "origin"
+    },
+    {
+     "date": "2025-09-19",
+     "event": "merge app and request context",
+     "source_ids": [
+      "pr:5812"
+     ],
+     "kind": "pr"
+    },
+    {
+     "date": "2026-02-19",
+     "event": "all teardown callbacks are called despite errors",
+     "source_ids": [
+      "commit:fbb6f0bc4c60"
+     ],
+     "kind": "restructured"
+    },
+    {
+     "date": "2026-02-20",
+     "event": "all teardown callbacks are called despite errors",
+     "source_ids": [
+      "pr:5928"
+     ],
+     "kind": "pr"
+    }
+   ],
+   "claims": [
+    {
+     "text": "The line resets the app context token via `_cv_app.reset(self._cv_token)` during context teardown.",
+     "source_ids": [
+      "commit:c2705ffd9ce1"
+     ],
+     "support": "direct"
+    },
+    {
+     "text": "This code was introduced as part of merging the app and request contexts to simplify internal data management and avoid maintaining two separate context variable stacks.",
+     "source_ids": [
+      "pr:5812",
+      "issue:5639"
+     ],
+     "support": "direct"
+    }
+   ],
+   "limitations": [
+    "No limitations or gaps identified regarding the motivation for this change."
+   ],
+   "confidence": {
+    "rationale_documented": "high",
+    "evidence_completeness": "high",
+    "historical_consistency": "medium"
+   },
+   "removed_claims": [],
+   "mode": "full",
+   "answered_by": "gemini-3.5-flash-lite",
+   "fallbacks": [
+    {
+     "role": "synthesis",
+     "requested": "gemini-3.6-flash",
+     "used": "gemini-3.5-flash-lite",
+     "reason": "unavailable",
+     "detail": "Gemini gemini-3.6-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+    }
+   ]
+  },
+  "evidence": [
+   {
+    "id": "commit:c2705ffd9ce1",
+    "kind": "commit",
+    "tier": 1,
+    "relation": "introduced_by",
+    "title": "merge app and request context",
+    "excerpt": "merge app and request context\n\n+        try:\n+            if self._request is not None:\n+                self.app.do_teardown_request(exc)\n+                self._request.close()\n+        finally:\n+            self.app.do_teardown_appcontext(exc)\n+            _cv_app.reset(self._cv_token)\n+            self._cv_token = None\n+            appcontext_popped.send(self.app, _async_wrapper=self.app.ensure_sync)\n+\n+    def __enter__(self) -> te.Self:",
+    "url": "https://github.com/pallets/flask/commit/c2705ffd9ce1dc8476cb29eaf5ff5d4c719852d9",
+    "author": "David Lord",
+    "date": "2025-09-12",
+    "provenance": "git"
+   },
+   {
+    "id": "commit:fbb6f0bc4c60",
+    "kind": "commit",
+    "tier": 1,
+    "relation": "restructured_by",
+    "title": "all teardown callbacks are called despite errors",
+    "excerpt": "all teardown callbacks are called despite errors",
+    "url": "https://github.com/pallets/flask/commit/fbb6f0bc4c60a0bada0e03c3480d0ccf30a3c1df",
+    "author": "David Lord",
+    "date": "2026-02-19",
+    "provenance": "git"
+   },
+   {
+    "id": "pr:5812",
+    "kind": "pull_request",
+    "tier": 2,
+    "relation": "introduced_in",
+    "title": "merge app and request context",
+    "excerpt": "Merges the `RequestContext` class into the `AppContext` class. closes #5639\r\n\r\nA lot of the size of this PR is rewriting or cleaning up docs related to the contexts. See `ctx.py` for the bulk of the work, and even there it's pretty much no new code, mostly deduplication. The \"request context\" still exists, but what data is available on the context object is what distinguishes it from an \"app context\" now.\r\n\r\nHow the user works with the context is pretty much unchanged. For example, `teardown_request` and `teardown_appcontext` still both exist, `app.app_context` and `app.test_request_context`, etc. All the same global proxies, `current_app`, `g`, `request`, and `session` still exist and are still available. in the same situations they were before.\r\n\r\nThe difference is that we no longer have to track whether an app context is already pushed when pushing a request context. This was already sort of an artificial behavior, it was not something that would ever happen under intended/documented request or testing scenarios. Now, every request always sets the app, and the request if request data is given. This greatly simplifies the internal data, as we simply need to record the previous value of the context var to restore on pop.\r\n\r\nSome code in app internals was changed to use the contextvar directly, which code was already doing. This probably gains some tiny bit of performance rather than going through the proxies. When we go ahead with #5229 and beyond, we'll be passing around th \u2026",
+    "url": "https://github.com/pallets/flask/pull/5812",
+    "author": "davidism",
+    "date": "2025-09-19",
+    "provenance": "github"
+   },
+   {
+    "id": "pr:5928",
+    "kind": "pull_request",
+    "tier": 2,
+    "relation": "restructured_in",
+    "title": "all teardown callbacks are called despite errors",
+    "excerpt": "Previously, Flask documented that teardown callbacks must not fail. Now, all callbacks will be called, and any errors are collected to be raised at the end. This applies to app and request teardown callbacks and signals. On Python >= 3.11, this will result in an `ExceptionGroup` each for app and request teardown, collected in an `ExceptionGroup` for overall teardown. On 3.10, the first collected error is raise, which basically matches what happens now.\r\n\r\nAlso adjusts a bunch of tests to clean up any resources. None were failing with `ResourceWarning`, but this ensures they don't even if they fail for some other reason.",
+    "url": "https://github.com/pallets/flask/pull/5928",
+    "author": "davidism",
+    "date": "2026-02-20",
+    "provenance": "github"
+   },
+   {
+    "id": "issue:5639",
+    "kind": "issue",
+    "tier": 2,
+    "relation": "closes",
+    "title": "merge app and request contexts into a single context",
+    "excerpt": "Right now we have two separate contexts managed separately, the app and request contexts. This makes the implementation pretty complicated, as we need to maintain two context var stacks, and do a bunch of checks in the request context to make sure we're managing the correct app context. It makes an already confusing topic more complicated to explain: app context is active for requests and cli commands, don't push an app context before making a request, etc.\r\n\r\nI think merging the two contexts could be possible. The single context (`ExecutionContext`?) would have the `g`, `request`, and `session` attributes, but accessing `request` or `session` when not in a request would raise an error.",
+    "url": "https://github.com/pallets/flask/issues/5639",
+    "author": "davidism",
+    "date": "2024-11-13",
+    "provenance": "github"
+   },
+   {
+    "id": "pr:5229",
+    "kind": "pull_request",
+    "tier": 2,
+    "relation": "mentions",
+    "title": "Pass the request ctx rather than use the globals in the app",
+    "excerpt": "The globals have a performance penalty which can be justified for the convinience in user code. In the app however the ctx can easily be passed through the method calls thereby reducing the performance penalty.\r\n\r\nThis may affect extensions if they have subclassed the app and overridden these methods.\r\n\r\nChecklist:\r\n\r\n- [x] Add tests that demonstrate the correct behavior of the change. Tests should fail without the change.\r\n- [x] Add or update relevant docs, in the docs folder and in code.\r\n- [x] Add an entry in `CHANGES.rst` summarizing the change and linking to the issue.\r\n- [x] Add `.. versionchanged::` entries in any relevant code docs.\r\n- [x] Run `pre-commit` hooks and fix any issues.\r\n- [x] Run `pytest` and `tox`, no tests failed.",
+    "url": "https://github.com/pallets/flask/pull/5229",
+    "author": "pgjones",
+    "date": "2023-08-20",
+    "provenance": "github"
+   },
+   {
+    "id": "commit:44ffe6c6d6c9",
+    "kind": "commit",
+    "tier": 3,
+    "relation": "earlier_version",
+    "title": "add __future__ annotations",
+    "excerpt": "add __future__ annotations",
+    "url": "https://github.com/pallets/flask/commit/44ffe6c6d6c90a414de32db1b03d5978f8770271",
+    "author": "David Lord",
+    "date": "2023-04-20",
+    "provenance": "git"
+   },
+   {
+    "id": "commit:77237093da25",
+    "kind": "commit",
+    "tier": 3,
+    "relation": "earlier_version",
+    "title": "Add initial type hints",
+    "excerpt": "Add initial type hints\n\nThis should make it easier for users to correctly use Flask. The hints\nare from Quart.",
+    "url": "https://github.com/pallets/flask/commit/77237093da25438c88b0a74c374a397d4bf823eb",
+    "author": "pgjones",
+    "date": "2021-04-24",
+    "provenance": "git"
+   },
+   {
+    "id": "commit:d0dc89ea8021",
+    "kind": "commit",
+    "tier": 3,
+    "relation": "earlier_version",
+    "title": "in with the new. i have the bits in places where i think they should be, now i just need to work on the import scheme layout",
+    "excerpt": "in with the new. i have the bits in places where i think they should be, now i just need to work on the import scheme layout",
+    "url": "https://github.com/pallets/flask/commit/d0dc89ea802130e8a3a16b4fba73fa10815c09fb",
+    "author": "Justin Quick",
+    "date": "2010-07-02",
+    "provenance": "git"
+   },
+   {
+    "id": "pr_comment:3287046929",
+    "kind": "pr_comment",
+    "tier": 3,
+    "relation": "discussed_in",
+    "title": "Comment on PR #5812",
+    "excerpt": "Would be great if some people could test their apps with this branch. I'll plan to merge it a week from now.",
+    "url": "https://github.com/pallets/flask/pull/5812#issuecomment-3287046929",
+    "author": "davidism",
+    "date": "2025-09-12",
+    "provenance": "github"
+   },
+   {
+    "id": "pr_comment:3303250356",
+    "kind": "pr_comment",
+    "tier": 3,
+    "relation": "discussed_in",
+    "title": "Comment on PR #5812",
+    "excerpt": "after `uv pip install 'git+https://github.com/pallets/flask@merge-contexts'` on [indico `master`](https://github.com/indico/indico):\r\n\r\n- no errors at import time\r\n- no errors when running the repl w/ all the indico stuff imported (`indico shell`)\r\n- no errors accessing it via web (custom wrapper running the flask dev server)\r\n- all tests still passing",
+    "url": "https://github.com/pallets/flask/pull/5812#issuecomment-3303250356",
+    "author": "ThiefMaster",
+    "date": "2025-09-17",
+    "provenance": "github"
+   },
+   {
+    "id": "pr_comment:3314188594",
+    "kind": "pr_comment",
+    "tier": 3,
+    "relation": "discussed_in",
+    "title": "Comment on PR #5812",
+    "excerpt": "Thanks to those who tested and left a \ud83d\ude80 or commented on Mastodon. Having a big app like Indico pass unchanged is a good sign as well. Time to merge this.",
+    "url": "https://github.com/pallets/flask/pull/5812#issuecomment-3314188594",
+    "author": "davidism",
+    "date": "2025-09-19",
+    "provenance": "github"
+   },
+   {
+    "id": "pr_comment:4362823452",
+    "kind": "pr_comment",
+    "tier": 3,
+    "relation": "discussed_in",
+    "title": "Comment on PR #5812",
+    "excerpt": "06ea505ce2b2042af26e96d35ebf159af7c0869d updates `copy_current_request_context` to copy the context on each call to the decorated function. A single context copy used across threads was causing issues with the push counter.",
+    "url": "https://github.com/pallets/flask/pull/5812#issuecomment-4362823452",
+    "author": "davidism",
+    "date": "2026-05-02",
+    "provenance": "github"
+   }
+  ],
+  "origin": {
+   "sha": "c2705ffd9ce1dc8476cb29eaf5ff5d4c719852d9",
+   "author": "David Lord",
+   "date": "2025-09-12",
+   "subject": "merge app and request context",
+   "path_at_origin": "src/flask/ctx.py",
+   "reason": "code changed"
+  },
+  "steps": [
+   {
+    "seq": 1,
+    "phase": "validate",
+    "summary": "Investigating src/flask/ctx.py:498-498 at 49943b5a94",
+    "detail": {},
+    "at": 0.08
+   },
+   {
+    "seq": 2,
+    "phase": "phase1",
+    "summary": "Block change fbb6f0bc4c \"all teardown callbacks are called despite errors\": re-indented into a different block",
+    "detail": {
+     "sha": "fbb6f0bc4c60a0bada0e03c3480d0ccf30a3c1df",
+     "kind": "structural"
+    },
+    "at": 0.99
+   },
+   {
+    "seq": 3,
+    "phase": "phase1",
+    "summary": "Origin: c2705ffd9c \"merge app and request context\" (David Lord, 2025-09-12)",
+    "detail": {
+     "sha": "c2705ffd9ce1dc8476cb29eaf5ff5d4c719852d9",
+     "kind": "origin"
+    },
+    "at": 0.99
+   },
+   {
+    "seq": 4,
+    "phase": "phase1",
+    "summary": "Found PR #5812 (commit_api)",
+    "detail": {
+     "kind": "pr"
+    },
+    "at": 6.08
+   },
+   {
+    "seq": 5,
+    "phase": "phase1",
+    "summary": "Linked issue:5639",
+    "detail": {
+     "kind": "issues"
+    },
+    "at": 6.08
+   },
+   {
+    "seq": 6,
+    "phase": "phase1",
+    "summary": "Ranked 13 evidence items (tier 1: 2, tier 2: 4, tier 3: 7)",
+    "detail": {
+     "kind": "rank"
+    },
+    "at": 6.08
+   },
+   {
+    "seq": 7,
+    "phase": "phase2",
+    "summary": "No gaps: the gathered evidence covers the question",
+    "detail": {},
+    "at": 6.08
+   },
+   {
+    "seq": 8,
+    "phase": "synthesis",
+    "summary": "Writing the answer",
+    "detail": {},
+    "at": 6.08
+   },
+   {
+    "seq": 9,
+    "phase": "synthesis",
+    "summary": "Fallback: gemini-3.6-flash was unavailable (503); synthesis answered by gemini-3.5-flash-lite",
+    "detail": {
+     "kind": "fallback",
+     "role": "synthesis",
+     "requested": "gemini-3.6-flash",
+     "used": "gemini-3.5-flash-lite",
+     "reason": "unavailable",
+     "detail": "Gemini gemini-3.6-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+    },
+    "at": 9.5
+   },
+   {
+    "seq": 10,
+    "phase": "verify",
+    "summary": "Checking 2 claims against their evidence",
+    "detail": {},
+    "at": 9.5
+   },
+   {
+    "seq": 11,
+    "phase": "done",
+    "summary": "Answer ready",
+    "detail": {},
+    "at": 10.59
+   }
+  ],
+  "usage": {
+   "input_tokens": 4041,
+   "output_tokens": 370,
+   "cache_read_input_tokens": 0,
+   "cache_creation_input_tokens": 0,
+   "thinking_tokens": 0,
+   "calls": 2,
+   "cost_usd": 0.002137,
+   "unpriced_calls": 0,
+   "fallbacks": [
+    {
+     "requested": "gemini-3.6-flash",
+     "used": "gemini-3.5-flash-lite",
+     "reason": "unavailable",
+     "detail": "Gemini gemini-3.6-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+     "role": "synthesis"
+    }
+   ]
+  },
+  "duration_s": 10.6,
+  "versions": {
+   "tracelore": "0.1.0",
+   "prompt": "2026-12-10.1",
+   "provider": "gemini",
+   "model": "gemini-3.6-flash",
+   "verifier_model": "gemini-3.5-flash-lite",
+   "thinking": {
+    "agent": "low",
+    "synthesis": "low",
+    "verifier": "minimal"
+   }
+  },
+  "gaps": [],
+  "open_gaps": [],
+  "agent": {},
+  "metrics": {
+   "schema_version": 1,
+   "timestamp": "2026-12-15T14:10:29+00:00",
+   "source": "record-demo",
+   "repo": "https://github.com/pallets/flask",
+   "rev": "49943b5a94413a530761350f04e896f76e8d620e",
+   "path": "src/flask/ctx.py",
+   "lines": [
+    498,
+    498
+   ],
+   "question": "Why does this code exist?",
+   "mode": "full",
+   "abstained": false,
+   "origin_sha": "c2705ffd9ce1dc8476cb29eaf5ff5d4c719852d9",
+   "total_ms": 10595.1,
+   "stage_ms": {
+    "origin": 906.6,
+    "github": 5081.4,
+    "synthesize": 3421.0,
+    "verify": 1091.6
+   },
+   "github_lookups": 6,
+   "github_requests": 6,
+   "cache_hits": 6,
+   "used_agent_loop": false,
+   "gap_kinds": [],
+   "agent_tool_calls": 0,
+   "agent_stop": "",
+   "answered_by": "gemini-3.5-flash-lite",
+   "fallbacks": [
+    {
+     "role": "synthesis",
+     "requested": "gemini-3.6-flash",
+     "used": "gemini-3.5-flash-lite",
+     "reason": "unavailable",
+     "detail": "Gemini gemini-3.6-flash unavailable (503 UNAVAILABLE): This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+    }
+   ],
+   "claims_drafted": 2,
+   "claims_removed": {
+    "citation_check": 0,
+    "fact_check": 0
+   },
+   "claims_final": 2,
+   "evidence_items": 13,
+   "model_calls": 2,
+   "tokens": {
+    "input": 4041,
+    "output": 370,
+    "thinking": 0,
+    "cache_read": 0,
+    "cache_write": 0
+   },
+   "cost_usd": 0.002137,
+   "provider": "gemini",
+   "free_tier": true,
+   "confidence": {
+    "rationale_documented": "high",
+    "evidence_completeness": "high",
+    "historical_consistency": "medium"
+   },
+   "versions": {
+    "tracelore": "0.1.0",
+    "prompt": "2026-12-10.1",
+    "provider": "gemini",
+    "model": "gemini-3.6-flash",
+    "verifier_model": "gemini-3.5-flash-lite",
+    "thinking": {
+     "agent": "low",
+     "synthesis": "low",
+     "verifier": "minimal"
+    }
+   }
+  }
+ }
+}
