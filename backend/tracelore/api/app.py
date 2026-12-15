@@ -230,6 +230,9 @@ def _clone_job(repo_id: str) -> None:
                   "synced_at": now(), "error": None}
     except (RepoError, GitError) as exc:
         update = {"status": "failed", "error": str(exc)}
+    except Exception:   # a job's exception is otherwise lost and the repo stays "cloning"
+        log.exception("Cloning %s/%s failed", owner, name)
+        update = {"status": "failed", "error": "Cloning failed on the server; try again"}
     with sessions()() as s:
         repo = s.get(Repository, repo_id)
         for k, v in update.items():

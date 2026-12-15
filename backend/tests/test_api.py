@@ -59,6 +59,16 @@ def test_add_repository_rejects_bad_url(client):
     assert client.post("/api/repositories", json={"url": "ftp://x"}).status_code == 422
 
 
+def test_unexpected_clone_error_marks_the_repo_failed(client):
+    def no_cache_dir():
+        raise PermissionError("[Errno 13] Permission denied: '.tracelore'")
+
+    api.app.state.github_factory = no_cache_dir
+    rid = client.post("/api/repositories", json={"url": "https://github.com/a/b"}).json()["id"]
+    repo = client.get(f"/api/repositories/{rid}").json()
+    assert repo["status"] == "failed" and "Permission" not in repo["error"]
+
+
 def test_tree_and_file(client, make_repo):
     r = make_repo()
     sha = r.commit({"src/a.py": "x = 1\n", "b.txt": "hi\n"}, "init")
